@@ -1495,6 +1495,7 @@
       "view": "View",
       "approveAndExecute": "Approve and Execute",
       "refreshStatus": "Refresh Status",
+      "downloadReceipt": "Download receipt",
       "validateAndContinue": "Validate and Continue",
       "validating": "Validating..."
     },
@@ -1572,6 +1573,8 @@
       "fetchTitle": "Unable to Load OnePay Transfers",
       "approveTitle": "Approve and Execute Failed",
       "refreshTitle": "Status Refresh Failed",
+      "receiptTitle": "Receipt download failed",
+      "receiptMessage": "The transfer is complete. Select Download receipt to try downloading the PDF again.",
       "invalidTransfer": "The transfer identifier is invalid.",
       "notFound": "The OnePay transfer was not found."
     },

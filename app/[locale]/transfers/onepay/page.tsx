@@ -24,31 +24,17 @@ import {
   refreshOnePayTransferStatus,
 } from "./services";
 import type { OnePayTransfer } from "./types";
+import { useOnePayTransferFeedback } from "./useOnePayTransferFeedback";
 
 const PAGE_SIZE = 10;
-
-type NoticeState = {
-  isOpen: boolean;
-  isSuccess: boolean;
-  title: string;
-  message: string;
-};
 
 type ActiveAction = {
   transferId: number;
   name: Exclude<OnePayActionName, null>;
 } | null;
 
-const EMPTY_NOTICE: NoticeState = {
-  isOpen: false,
-  isSuccess: false,
-  title: "",
-  message: "",
-};
-
 export default function OnePayTransfersPage() {
   const t = useTranslations("onePayTransfer");
-  const statusT = useTranslations("onePayTransfer.statuses");
   const locale = useLocale();
   const router = useRouter();
 
@@ -62,7 +48,8 @@ export default function OnePayTransfersPage() {
   const [activeAction, setActiveAction] = useState<ActiveAction>(null);
   const [approvalTarget, setApprovalTarget] =
     useState<OnePayTransfer | null>(null);
-  const [notice, setNotice] = useState<NoticeState>(EMPTY_NOTICE);
+  const { notice, setNotice, closeNotice, downloadingIds, downloadReceipt, showActionResult } =
+    useOnePayTransferFeedback();
 
   useEffect(() => {
     setCanCreate(canCreateOnePayTransfer());
@@ -89,7 +76,7 @@ export default function OnePayTransfersPage() {
     } finally {
       setLoading(false);
     }
-  }, [currentPage, searchTerm, t]);
+  }, [currentPage, searchTerm, setNotice, t]);
 
   useEffect(() => {
     void fetchTransfers();
@@ -101,21 +88,6 @@ export default function OnePayTransfersPage() {
         transfer.id === updated.id ? updated : transfer
       )
     );
-  };
-
-  const showActionResult = (updated: OnePayTransfer) => {
-    const isSuccessfulResult =
-      updated.status !== "failed" && updated.status !== "unknown";
-    setNotice({
-      isOpen: true,
-      isSuccess: isSuccessfulResult,
-      title: isSuccessfulResult
-        ? t("messages.actionSuccessTitle")
-        : t("messages.actionAttentionTitle"),
-      message: t("messages.currentStatus", {
-        status: statusT(updated.status),
-      }),
-    });
   };
 
   const approveTransfer = async () => {
@@ -195,11 +167,13 @@ export default function OnePayTransfersPage() {
             loadingAction={
               activeAction?.transferId === row.id ? activeAction.name : null
             }
+            isDownloadingReceipt={downloadingIds.has(row.id)}
             onView={() =>
               router.push(`/${locale}/transfers/onepay/${row.id}`)
             }
             onApprove={() => setApprovalTarget(row)}
             onRefresh={() => void refreshTransfer(row)}
+            onDownloadReceipt={() => void downloadReceipt(row)}
           />
         ),
       },
@@ -246,8 +220,8 @@ export default function OnePayTransfersPage() {
         isSuccess={notice.isSuccess}
         title={notice.title}
         message={notice.message}
-        onClose={() => setNotice(EMPTY_NOTICE)}
-        onConfirm={() => setNotice(EMPTY_NOTICE)}
+        onClose={closeNotice}
+        onConfirm={closeNotice}
         okLabel={t("common.ok")}
         confirmLabel={t("common.confirm")}
         closeAriaLabel={t("common.close")}

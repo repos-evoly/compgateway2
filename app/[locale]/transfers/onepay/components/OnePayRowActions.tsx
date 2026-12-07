@@ -2,7 +2,7 @@
 
 import type { MouseEvent } from "react";
 import { useTranslations } from "next-intl";
-import { FiCheckCircle, FiEye, FiLoader, FiRefreshCw } from "react-icons/fi";
+import { FiCheckCircle, FiDownload, FiEye, FiLoader, FiRefreshCw } from "react-icons/fi";
 import type { OnePayTransfer } from "../types";
 
 export type OnePayActionName = "approve" | "refresh" | null;
@@ -11,11 +11,13 @@ type OnePayRowActionsProps = {
   transfer: OnePayTransfer;
   canApprove: boolean;
   loadingAction?: OnePayActionName;
+  isDownloadingReceipt?: boolean;
   showView?: boolean;
   variant?: "icon" | "header";
   onView: () => void;
   onApprove: () => void;
   onRefresh: () => void;
+  onDownloadReceipt: () => void;
 };
 
 type ActionButtonProps = {
@@ -68,11 +70,13 @@ export default function OnePayRowActions({
   transfer,
   canApprove,
   loadingAction = null,
+  isDownloadingReceipt = false,
   showView = true,
   variant = "icon",
   onView,
   onApprove,
   onRefresh,
+  onDownloadReceipt,
 }: OnePayRowActionsProps) {
   const t = useTranslations("onePayTransfer.actions");
   const busy = loadingAction !== null;
@@ -127,6 +131,22 @@ export default function OnePayRowActions({
           icon={<FiRefreshCw size={18} />}
           variant={variant}
           onClick={onRefresh}
+        />
+      )}
+
+      {transfer.status === "completed" && (
+        <ActionButton
+          label={t("downloadReceipt")}
+          disabled={busy || isDownloadingReceipt}
+          loading={isDownloadingReceipt}
+          colorClass={
+            variant === "header"
+              ? "bg-white text-info-dark hover:bg-warning-light"
+              : "text-slate-700 hover:bg-slate-100"
+          }
+          icon={<FiDownload size={17} />}
+          variant={variant}
+          onClick={onDownloadReceipt}
         />
       )}
     </div>

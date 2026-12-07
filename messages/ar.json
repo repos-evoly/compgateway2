@@ -1519,6 +1519,7 @@
       "view": "عرض",
       "approveAndExecute": "الموافقة والتنفيذ",
       "refreshStatus": "تحديث الحالة",
+      "downloadReceipt": "تحميل الإيصال",
       "validateAndContinue": "التحقق والمتابعة",
       "validating": "جارٍ التحقق..."
     },
@@ -1596,6 +1597,8 @@
       "fetchTitle": "تعذر تحميل تحويلات OnePay",
       "approveTitle": "فشلت الموافقة والتنفيذ",
       "refreshTitle": "فشل تحديث الحالة",
+      "receiptTitle": "تعذر تحميل الإيصال",
+      "receiptMessage": "اكتمل التحويل. اختر تحميل الإيصال لإعادة محاولة تنزيل ملف PDF.",
       "invalidTransfer": "معرف التحويل غير صالح.",
       "notFound": "لم يتم العثور على تحويل OnePay."
     },

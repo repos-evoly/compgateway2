@@ -174,6 +174,11 @@ const resolveLogoSide = (): Promise<string | null> =>
     )
   );
 
+export async function loadTransferPdfBranding() {
+  const [logo, footer] = await Promise.all([resolveLogoSide(), resolveFooter()]);
+  return { logo, footer };
+}
+
 const resolveNote = (): Promise<string | null> =>
   resolveFromPublic(
     buildCandidates(

@@ -22,20 +22,7 @@ import {
   refreshOnePayTransferStatus,
 } from "../services";
 import type { OnePayTransfer } from "../types";
-
-type NoticeState = {
-  isOpen: boolean;
-  isSuccess: boolean;
-  title: string;
-  message: string;
-};
-
-const EMPTY_NOTICE: NoticeState = {
-  isOpen: false,
-  isSuccess: false,
-  title: "",
-  message: "",
-};
+import { useOnePayTransferFeedback } from "../useOnePayTransferFeedback";
 
 type DetailItemProps = {
   label: string;
@@ -59,7 +46,6 @@ function DetailItem({ label, value, mono = false, wide = false }: DetailItemProp
 
 export default function OnePayTransferDetailsPage() {
   const t = useTranslations("onePayTransfer");
-  const statusT = useTranslations("onePayTransfer.statuses");
   const locale = useLocale();
   const params = useParams<{ id: string }>();
   const transferId = Number(params?.id);
@@ -71,7 +57,8 @@ export default function OnePayTransferDetailsPage() {
   const [activeAction, setActiveAction] =
     useState<Exclude<OnePayActionName, null> | null>(null);
   const [approvalOpen, setApprovalOpen] = useState(false);
-  const [notice, setNotice] = useState<NoticeState>(EMPTY_NOTICE);
+  const { notice, setNotice, closeNotice, downloadingIds, downloadReceipt, showActionResult } =
+    useOnePayTransferFeedback();
 
   useEffect(() => {
     setCanApprove(canApproveOnePayTransfer());
@@ -104,21 +91,6 @@ export default function OnePayTransferDetailsPage() {
       active = false;
     };
   }, [t, transferId]);
-
-  const showActionResult = (updated: OnePayTransfer) => {
-    const isSuccessfulResult =
-      updated.status !== "failed" && updated.status !== "unknown";
-    setNotice({
-      isOpen: true,
-      isSuccess: isSuccessfulResult,
-      title: isSuccessfulResult
-        ? t("messages.actionSuccessTitle")
-        : t("messages.actionAttentionTitle"),
-      message: t("messages.currentStatus", {
-        status: statusT(updated.status),
-      }),
-    });
-  };
 
   const approveTransfer = async () => {
     if (!transfer || activeAction) return;
@@ -186,7 +158,8 @@ export default function OnePayTransferDetailsPage() {
   const hasAvailableAction =
     (transfer.status === "pendingApproval" && canApprove && transfer.canApprove) ||
     transfer.status === "pendingProviderResponse" ||
-    transfer.status === "unknown";
+    transfer.status === "unknown" ||
+    transfer.status === "completed";
 
   return (
     <div className="p-2 sm:p-4">
@@ -204,11 +177,13 @@ export default function OnePayTransferDetailsPage() {
                 transfer={transfer}
                 canApprove={canApprove && transfer.canApprove}
                 loadingAction={activeAction}
+                isDownloadingReceipt={downloadingIds.has(transfer.id)}
                 showView={false}
                 variant="header"
                 onView={() => undefined}
                 onApprove={() => setApprovalOpen(true)}
                 onRefresh={() => void refreshStatus()}
+                onDownloadReceipt={() => void downloadReceipt(transfer)}
               />
             )}
           </div>
@@ -330,8 +305,8 @@ export default function OnePayTransferDetailsPage() {
         isSuccess={notice.isSuccess}
         title={notice.title}
         message={notice.message}
-        onClose={() => setNotice(EMPTY_NOTICE)}
-        onConfirm={() => setNotice(EMPTY_NOTICE)}
+        onClose={closeNotice}
+        onConfirm={closeNotice}
         okLabel={t("common.ok")}
         confirmLabel={t("common.confirm")}
         closeAriaLabel={t("common.close")}

@@ -1,6 +1,7 @@
-const basePath = (process.env.NEXT_PUBLIC_APP_BASE_PATH ?? "").replace(/\/$/, "");
-const proxyRoute = `${basePath || ""}/api/proxy/image`;
-const authQrProxyRoute = `${basePath || ""}/api/auth/qr-image`;
+import { appPath } from "./appPath";
+
+const proxyRoute = appPath("/api/proxy/image");
+const authQrProxyRoute = appPath("/api/auth/qr-image");
 
 /**
  * Build the proxy URL for upstream images so that the request goes through

@@ -344,10 +344,12 @@
    - Uses HttpOnly cookies set by server for tokens
 ────────────────────────────────────────────────────────────────────────────── */
 
+import { appPath } from "@/app/utils/appPath";
 import Cookies from "js-cookie";
+import { companyAccessTarget, type CompanyAccessDecision, type CompanyAccessNotice } from "./companyAccess";
 
 type SimpleRouter = { push: (url: string) => void };
-type OnCompanyNotApproved = (status: string, msg: string) => void;
+type OnCompanyNotApproved = (status: CompanyAccessNotice, msg?: string) => void;
 
 export type LoginFormValues = { login: string; password: string };
 
@@ -358,7 +360,7 @@ type LoginHandlerOptions = {
   router: SimpleRouter;
   onTwoFactorRequired?: (recoveryAttempt?: string) => void;
   onError?: (msg: string) => void;
-  onCompanyNotApproved?: (status: string, msg: string) => void;
+  onCompanyNotApproved: OnCompanyNotApproved;
 };
 
 type LoginUpstream = {
@@ -374,20 +376,10 @@ type LoginUpstream = {
   recoveryAttempt?: string;
   requiresTwoFactorEnable?: boolean;
   requiresTwoFactor?: boolean;
-  accessToken?: string;
-  refreshToken?: string;
-  kycToken?: string;
-  companyStatus?: string;
-  companyStatusMessage?: string;
-  isCompanyAdmin?: boolean;
-  isActive?: boolean;
-  companyCode?: string | null;
-  permissions?: unknown;
-  servicePackageId?: number | null;
-  enabledTransactionCategories?: unknown;
+  companyAccess?: CompanyAccessDecision;
 };
 
-function getPreferredAuthMessage(data: LoginUpstream): string {
+export function getPreferredAuthMessage(data: LoginUpstream, fallback: string): string {
   const locale =
     typeof window !== "undefined"
       ? Cookies.get("NEXT_LOCALE")?.split("-")[0]?.toLowerCase()
@@ -401,7 +393,7 @@ function getPreferredAuthMessage(data: LoginUpstream): string {
     localizedMessage ||
     detailMessage ||
     data.message?.trim() ||
-    "فشل تسجيل الدخول. يرجى التحقق من بيانات الاعتماد الخاصة بك."
+    fallback
   );
 }
 
@@ -419,22 +411,18 @@ export async function loginHandler(
   { router, onTwoFactorRequired, onError, onCompanyNotApproved }: LoginHandlerOptions
 ): Promise<void> {
   try {
-    const response = await fetch(`/Companygw/api/auth/login`, {
+    const response = await fetch(appPath(`/api/auth/login`), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(values),
       credentials: "include", // ensure cookies from API response are stored
     });
 
-    if (!response.ok) {
-      throw new Error("فشل تسجيل الدخول. يرجى التحقق من بيانات الاعتماد الخاصة بك.");
-    }
-
-    const data: LoginUpstream = await response.json();
+    const data: LoginUpstream = await response.json().catch(() => ({}));
     logAuthIpDebug(data);
 
-    if (data.success === false) {
-      throw new Error(getPreferredAuthMessage(data));
+    if (!response.ok || data.success === false) {
+      throw new Error(getPreferredAuthMessage(data, "فشل تسجيل الدخول. يرجى المحاولة مجددًا."));
     }
 
     // Save login so verification form can reuse it (if needed)
@@ -454,9 +442,8 @@ export async function loginHandler(
       return;
     }
 
-    // 2) Tokens are already set in HttpOnly cookies by the API.
-    //    We still need to route based on company status…
-    await loginRoutingHandler(router, onCompanyNotApproved);
+    localStorage.removeItem("auth_login");
+    loginRoutingHandler(router, data.companyAccess, onCompanyNotApproved);
   } catch (err) {
     const msg = err instanceof Error ? err.message : "حدث خطأ غير متوقع";
     if (onError) {
@@ -471,84 +458,27 @@ export async function loginHandler(
    - Keeps your existing cookies you set for UI logic (non-sensitive)
 ────────────────────────────────────────────────────────────────────────────── */
 
-type DetailedUser = {
-  id: number;
-  isCompanyAdmin: boolean;
-  isActive: boolean;
-  companyStatus: "approved" | "missingInformation" | "missingsDocuments" | string;
-  companyStatusMessage?: string | null;
-  companyCode?: string | null;
-  permissions?: unknown;
-  servicePackageId?: number | null;
-  accounts?: unknown;
-  enabledTransactionCategories?: unknown;
-};
-
-export async function loginRoutingHandler(
+export function loginRoutingHandler(
   router: SimpleRouter,
-  onCompanyNotApproved?: OnCompanyNotApproved
-): Promise<void> {
-  // Ask server for "who am I" using token in HttpOnly cookies:
-  const me = await getUserByIdViaApi(); // calls /Companygw/api/users/me (see API routes)
-
-  // Cache some non-sensitive UI data in JS cookies (optional)
-  if (me.accounts) {
-    Cookies.set("statementAccounts", JSON.stringify(me.accounts));
-  }
-  Cookies.set("isCompanyAdmin", JSON.stringify(me.isCompanyAdmin));
-  Cookies.set("companyCode", JSON.stringify(me.companyCode ?? ""));
-  Cookies.set("permissions", JSON.stringify(me.permissions ?? []));
-  Cookies.set("servicePackageId", JSON.stringify(me.servicePackageId ?? null));
-  Cookies.set(
-    "enabledTransactionCategories",
-    JSON.stringify(me.enabledTransactionCategories ?? [])
-  );
-
-  if (me.companyStatus === "approved" && (me.isCompanyAdmin || me.isActive)) {
-    const localeCookie = Cookies.get("NEXT_LOCALE");
-    const locale = localeCookie?.split("-")[0]?.toLowerCase() === "en" ? "en" : "ar";
-    router.push(`/${locale}/dashboard`);
-    return;
+  access: CompanyAccessDecision | undefined,
+  onCompanyNotApproved: OnCompanyNotApproved
+): boolean {
+  const locale = Cookies.get("NEXT_LOCALE")?.split("-")[0]?.toLowerCase() === "en" ? "en" : "ar";
+  const target = companyAccessTarget(access ?? { status: "companyUnavailable" }, locale);
+  if ("notice" in target) {
+    onCompanyNotApproved(target.notice, access?.message?.trim() || undefined);
+    return false;
   }
 
-  if (!me.isCompanyAdmin && !me.isActive) {
-    if (onCompanyNotApproved) {
-      onCompanyNotApproved("inactiveUser", "حساب المستخدم غير نشط");
-    }
-    return;
+  const profile = access?.profile;
+  if (profile) {
+    Cookies.set("statementAccounts", JSON.stringify(profile.accounts));
+    Cookies.set("isCompanyAdmin", JSON.stringify(profile.isCompanyAdmin));
+    Cookies.set("companyCode", JSON.stringify(access?.companyCode ?? ""));
+    Cookies.set("permissions", JSON.stringify(profile.permissions));
+    Cookies.set("servicePackageId", JSON.stringify(profile.servicePackageId));
+    Cookies.set("enabledTransactionCategories", JSON.stringify(profile.enabledTransactionCategories));
   }
-
-  if (me.companyStatus === "missingInformation" && me.isCompanyAdmin) {
-    const msg = encodeURIComponent(me.companyStatusMessage ?? "");
-    router.push(`/auth/register/${me.companyCode}?msg=${msg}`);
-    return;
-  }
-
-  if (me.companyStatus === "missingsDocuments" && me.isCompanyAdmin) {
-    const msg = encodeURIComponent(me.companyStatusMessage ?? "");
-    router.push(`/auth/register/uploadDocuments/${me.companyCode}?msg=${msg}`);
-    return;
-  }
-
-  if (onCompanyNotApproved) {
-    onCompanyNotApproved(me.companyStatus, me.companyStatusMessage || "حالة الشركة غير مقبولة");
-  }
-}
-
-/* ──────────────────────────────────────────────────────────────────────────────
-   getUserByIdViaApi (client → server proxy)
-   - Prefer /Companygw/api/users/me (server derives userId from JWT)
-────────────────────────────────────────────────────────────────────────────── */
-
-export async function getUserByIdViaApi(): Promise<DetailedUser> {
-  const res = await fetch(`/Companygw/api/users/me`, {
-    method: "GET",
-    credentials: "include",
-    headers: { Accept: "application/json" },
-  });
-  if (!res.ok) {
-    throw new Error(`Failed to fetch current user: ${res.status} ${res.statusText}`);
-  }
-  const data: DetailedUser = await res.json();
-  return data;
+  router.push(target.path);
+  return true;
 }

@@ -2,8 +2,10 @@
 
 export const dynamic = "force-dynamic";
 
-import React, { useEffect, useState, Suspense } from "react";
-import { useRouter, useParams, useSearchParams } from "next/navigation";
+import React, { useEffect, useState } from "react";
+import { useRouter, useParams } from "next/navigation";
+import Link from "next/link";
+import { useTranslations } from "next-intl";
 import { Formik, Form } from "formik";
 import { FaUpload, FaCloudUploadAlt } from "react-icons/fa";
 
@@ -15,26 +17,18 @@ import StatusMessage from "../../components/StatusMessage"; // <-- Import your r
 
 import {
   uploadDocuments,
-  getCompanyAttachments,
+  getCompletionDocuments,
   deleteAttachment,
 } from "../../services";
 import ExistingAttachmentsList from "../../components/ExistingAttachmentsList";
 
 import type { TAttachment } from "../../types";
 
-function IDUploadPageContent() {
+export default function IDUploadPage() {
   const router = useRouter();
-  const params = useParams();
-  const searchParams = useSearchParams();
-
-  // "id" from dynamic route => /auth/register/uploadDocuments/[id]
-  const companyCode = params.id ?? "";
-
-  // Possibly read "email" from query param => ?email=user@example.com
-  const email = searchParams.get("email") ?? "";
-
-  // If the user was redirected with a message => ?msg=encodedMsg
-  const statusMessage = searchParams.get("msg") || "";
+  const { id: companyCode } = useParams<{ id: string }>();
+  const t = useTranslations("companySignIn");
+  const [statusMessage, setStatusMessage] = useState<string | null>(null);
 
   type FormValues = {
     passportFiles: File[];
@@ -44,7 +38,7 @@ function IDUploadPageContent() {
   // State for existing attachments
   const [attachments, setAttachments] = useState<TAttachment[]>([]);
   const [loadingAttachments, setLoadingAttachments] = useState<boolean>(true);
-  const [attachmentsError, setAttachmentsError] = useState<string>("");
+  const [attachmentsError, setAttachmentsError] = useState(false);
 
   // Modal state
   const [modalOpen, setModalOpen] = useState<boolean>(false);
@@ -63,37 +57,32 @@ function IDUploadPageContent() {
 
   // Fetch existing attachments on mount
   useEffect(() => {
-    if (!companyCode) {
-      setAttachmentsError("No company code found in route params.");
-      setLoadingAttachments(false);
-      return;
-    }
-
+    let cancelled = false;
+    setLoadingAttachments(true);
+    setAttachmentsError(false);
+    setStatusMessage(null);
     async function fetchAttachments() {
       try {
-        console.log("Fetching attachments for company code:", companyCode);
-        const data = await getCompanyAttachments(companyCode as string);
-        console.log("Fetched attachments:", data);
-        setAttachments(data);
-      } catch (err) {
-        if (err instanceof Error) {
-          setAttachmentsError(err.message);
-        } else {
-          setAttachmentsError("Failed to load attachments.");
+        const data = await getCompletionDocuments(companyCode);
+        if (!cancelled) {
+          setAttachments(data.attachments);
+          setStatusMessage(data.registrationStatusMessage ?? null);
         }
+      } catch {
+        if (!cancelled) setAttachmentsError(true);
       } finally {
-        setLoadingAttachments(false);
+        if (!cancelled) setLoadingAttachments(false);
       }
     }
 
     fetchAttachments();
+    return () => { cancelled = true; };
   }, [companyCode]);
 
   // Delete attachment
   const handleDeleteAttachment = async (attachmentId: string) => {
-    console.log("Delete requested for attachment ID:", attachmentId);
     try {
-      await deleteAttachment(companyCode as string, attachmentId);
+      await deleteAttachment(companyCode, attachmentId, true);
       setAttachments((prev) => prev.filter((att) => att.id !== attachmentId));
       alert("تم حذف المرفق بنجاح");
     } catch (err) {
@@ -101,6 +90,14 @@ function IDUploadPageContent() {
       alert("حدث خطأ أثناء حذف المرفق. يرجى المحاولة مرة أخرى.");
     }
   };
+
+  if (loadingAttachments) return <div className="m-auto">{t("loading")}</div>;
+  if (attachmentsError) return (
+    <div className="m-auto rounded-lg bg-white p-6">
+      <p>{t("completionUnavailable")}</p>
+      <Link className="underline" href="/auth/login">{t("backToLogin")}</Link>
+    </div>
+  );
 
   return (
     <div className="w-full">
@@ -110,23 +107,8 @@ function IDUploadPageContent() {
         icon={<FaUpload />}
       />
 
-      {/* Display the statusMessage using the reusable component */}
-      {statusMessage && (
-        <StatusMessage message={decodeURIComponent(statusMessage)} />
-      )}
-
-      {loadingAttachments ? (
-        <div className="p-4 text-gray-500">جاري تحميل المرفقات...</div>
-      ) : attachmentsError ? (
-        <div className="p-4 text-red-600">
-          حدث خطأ أثناء جلب المرفقات: {attachmentsError}
-        </div>
-      ) : (
-        <ExistingAttachmentsList
-          attachments={attachments}
-          onDelete={handleDeleteAttachment}
-        />
-      )}
+      {statusMessage && <StatusMessage message={statusMessage} />}
+      <ExistingAttachmentsList attachments={attachments} onDelete={handleDeleteAttachment} />
 
       <Formik<FormValues>
         initialValues={{
@@ -136,10 +118,11 @@ function IDUploadPageContent() {
         onSubmit={async (values) => {
           try {
             await uploadDocuments(
-              companyCode as string,
-              email,
+              companyCode,
+              "",
               values.passportFiles,
-              values.birthCertificateFiles
+              values.birthCertificateFiles,
+              true
             );
             setModalTitle("تم رفع المستندات");
             setModalMessage(
@@ -205,6 +188,7 @@ function IDUploadPageContent() {
         }}
       </Formik>
 
+      <Link className="underline" href="/auth/login">{t("backToLogin")}</Link>
       <ErrorOrSuccessModal
         isOpen={modalOpen}
         isSuccess={modalSuccess}
@@ -214,14 +198,5 @@ function IDUploadPageContent() {
         onConfirm={handleConfirmModal}
       />
     </div>
-  );
-}
-
-// We wrap PageContent in Suspense to satisfy Next 13's requirement (if using the App Router)
-export default function Page() {
-  return (
-    <Suspense fallback={<div>Loading...</div>}>
-      <IDUploadPageContent />
-    </Suspense>
   );
 }

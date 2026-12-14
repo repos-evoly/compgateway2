@@ -1,6 +1,7 @@
 // app/(wherever)/visarequests/services.ts
 "use client";
 
+import { appPath } from "@/app/utils/appPath";
 import {
   VisaRequestApiResponse,
   VisaRequestApiItem,
@@ -11,8 +12,8 @@ import { TKycResponse } from "@/app/auth/register/types";
 import { mergeFilesToPdf } from "@/app/components/reusable/DocumentUploader";
 import { buildImageProxyUrl } from "@/app/utils/imageProxy";
 
-const API_BASE = "/Companygw/api/requests/visa-request" as const;
-const KYC_API_BASE = "/Companygw/api/companies/kyc" as const;
+const API_BASE = appPath("/api/requests/visa-request");
+const KYC_API_BASE = appPath("/api/companies/kyc");
 const withCredentials = (init: RequestInit = {}): RequestInit => ({
   credentials: "include",
   cache: "no-store",

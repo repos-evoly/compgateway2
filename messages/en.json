@@ -1,4 +1,21 @@
 {
+  "companySignIn": {
+    "statusTitle": "Company access",
+    "missingDocuments": "Ask your company administrator to sign in and submit the missing documents.",
+    "missingInformation": "Ask your company administrator to sign in and complete the requested information.",
+    "missingKyc": "Contact your bank branch to complete the company's KYC. Sign in again after the bank updates the company's status.",
+    "underReview": "The bank is reviewing your company. Sign in again after the bank approves it.",
+    "rejected": "The bank rejected the company's registration. Contact your bank branch to find out what to do next.",
+    "inactiveUser": "Your user account is inactive. Contact your company administrator.",
+    "companyUnavailable": "Company access is unavailable. Contact your bank branch for help.",
+    "completionUnavailable": "This completion page is unavailable or your access expired. Return to sign-in and try again.",
+    "backToLogin": "Back to sign-in",
+    "loading": "Loading…",
+    "informationSaved": "Company information saved. Sign in again after the bank reviews it.",
+    "saveFailed": "We could not save the company information. Please try again.",
+    "saveInformation": "Save information",
+    "logoutFailed": "We could not confirm that your session ended. Please try signing out again."
+  },
   "authenticatorRecovery": {
     "recover": "Recover 2FA",
     "waiting": "Recovery requested. Please wait for bank approval.",

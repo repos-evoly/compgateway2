@@ -1,6 +1,7 @@
+import { appPath } from "@/app/utils/appPath";
 import { GetPricingResponse } from "@/types";
 
-const API_BASE = "/Companygw/api/admin/pricing" as const;
+const API_BASE = appPath("/api/admin/pricing");
 
 export async function getPricing(): Promise<GetPricingResponse> {
   const res = await fetch(API_BASE, {

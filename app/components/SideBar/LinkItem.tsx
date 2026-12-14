@@ -5,6 +5,7 @@ import { FaChevronDown, FaChevronUp } from "react-icons/fa";
 import Tooltip from "@/app/components/reusable/Tooltip";
 import Divider from "./Divider";
 import { useGlobalContext } from "@/app/context/GlobalContext";
+import { stripAppBasePath } from "@/app/utils/appPath";
 
 /* ------------------------------------------------------------------ */
 /* Types                                                              */
@@ -76,10 +77,7 @@ const LinkItem: React.FC<LinkItemProps> = ({
   buttonBaseClass = fallbackButtonCls,
 }) => {
   const pathname = usePathname();
-  const basePath = pathname.startsWith("/Companygw") ? "/Companygw" : "";
-  const relativePath = basePath
-    ? pathname.slice(basePath.length) || "/"
-    : pathname || "/";
+  const relativePath = stripAppBasePath(pathname || "/");
   const normalizedPath = relativePath.startsWith("/")
     ? relativePath
     : `/${relativePath}`;

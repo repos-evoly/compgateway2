@@ -5,6 +5,7 @@ ENV NEXT_TELEMETRY_DISABLED=1
 WORKDIR /app
 
 # Inject public environment variables for build-time usage
+ARG NEXT_PUBLIC_APP_BASE_PATH
 ARG NEXT_PUBLIC_BASE_API="http://10.1.1.205/compgateapi/api"
 ARG NEXT_PUBLIC_AUTH_API="http://10.1.1.205/compauthapi/api/auth"
 ARG NEXT_PUBLIC_IMAGE_URL="http://10.1.1.205/compgateapi"

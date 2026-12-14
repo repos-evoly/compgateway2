@@ -1,5 +1,6 @@
 "use client";
 
+import { appPath } from "@/app/utils/appPath";
 import { handleApiResponse } from "@/app/helpers/apiResponse";
 
 import { documentUploadDefinitions } from "./data";
@@ -13,7 +14,7 @@ import type {
   DocumentType,
 } from "./types";
 
-const API_ROOT = "/Companygw/api/edfaalirequests" as const;
+const API_ROOT = appPath("/api/edfaalirequests");
 
 const withDefaults = (init: RequestInit = {}): RequestInit => ({
   cache: "no-store",

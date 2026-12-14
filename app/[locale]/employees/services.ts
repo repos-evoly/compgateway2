@@ -1,5 +1,6 @@
 "use client";
 
+import { appPath } from "@/app/utils/appPath";
 import { handleApiResponse, ensureApiSuccess } from "@/app/helpers/apiResponse";
 import type {
   EmployeeFormValues,
@@ -9,7 +10,7 @@ import type {
   EmployeesApiResponse,
 } from "./types";
 
-const API_BASE = "/Companygw/api/employees" as const;
+const API_BASE = appPath("/api/employees");
 
 const withCredentials = (init: RequestInit = {}): RequestInit => ({
   credentials: "include",

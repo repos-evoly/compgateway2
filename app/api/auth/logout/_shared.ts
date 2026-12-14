@@ -1,50 +1,43 @@
 import { NextRequest, NextResponse } from "next/server";
-import {
-  clearAuthCookies,
-  clearCookieAtAllAuthPaths,
-} from "@/app/api/_lib/authCookies";
+import { clearAuthCookies, clearCookieAtAllAuthPaths } from "@/app/api/_lib/authCookies";
+import { companyProfileCookies } from "@/app/helpers/authentication/companyAccess";
+import { clearCompanySignInCookies } from "../_companySignIn";
+import { recoveryProofCookie, recoveryCookieConfig } from "../_authenticatorRecovery";
+import { AUTH_API_BASE } from "../_base";
 
-const AUTH_BASE = process.env.NEXT_PUBLIC_AUTH_API;
-
-export function buildLogoutResponse() {
-  const res = NextResponse.json({ success: true }, { status: 200 });
-  clearAuthCookies(res);
-  clearCookieAtAllAuthPaths(res, "acceessToken");
-
-  return res;
-}
-
-function buildCookieHeader(req: NextRequest): string | undefined {
-  const cookieNames = ["authDeviceId", "authSessionId"] as const;
-  const cookies = cookieNames
-    .map((name) => {
-      const value = req.cookies.get(name)?.value;
-      return value ? `${name}=${encodeURIComponent(value)}` : null;
-    })
-    .filter(Boolean);
-
-  return cookies.length > 0 ? cookies.join("; ") : undefined;
+function failure(status: number) {
+  return NextResponse.json({ success: false, code: "AUTH_LOGOUT_UNCONFIRMED" },
+    { status, headers: { "Cache-Control": "no-store" } });
 }
 
 export async function POST(req: NextRequest) {
-  const accessToken = req.cookies.get("accessToken")?.value;
+  if (req.headers.get("sec-fetch-site") === "cross-site") return failure(403);
+  // The browser sends the more specific cookie path first if both paths exist.
+  const accessCookie = req.headers.get("cookie")?.split(";")
+    .map((cookie) => cookie.trim()).find((cookie) => cookie.startsWith("accessToken="));
+  if (!accessCookie) return failure(401);
 
-  if (AUTH_BASE && accessToken) {
-    const cookieHeader = buildCookieHeader(req);
-
-    try {
-      await fetch(`${AUTH_BASE}/logout`, {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${accessToken}`,
-          ...(cookieHeader ? { Cookie: cookieHeader } : {}),
-        },
-        cache: "no-store",
-      });
-    } catch {
-      // Local cookies are still cleared so the browser leaves the authenticated area.
+  try {
+    const accessToken = decodeURIComponent(accessCookie.slice("accessToken=".length));
+    const upstream = await fetch(`${AUTH_API_BASE}/logout`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${accessToken}` },
+      cache: "no-store",
+      redirect: "error",
+      signal: AbortSignal.timeout(8000),
+    });
+    const confirmation = await upstream.json().catch(() => null);
+    if (!upstream.ok || confirmation?.success !== true) {
+      return failure(upstream.status === 401 ? 401 : 502);
     }
+  } catch {
+    return failure(502);
   }
 
-  return buildLogoutResponse();
+  const result = NextResponse.json({ success: true }, { headers: { "Cache-Control": "no-store" } });
+  result.cookies.set(recoveryProofCookie, "", { ...recoveryCookieConfig, maxAge: 0 });
+  clearCompanySignInCookies(result);
+  clearAuthCookies(result);
+  for (const name of ["acceessToken", ...companyProfileCookies]) clearCookieAtAllAuthPaths(result, name);
+  return result;
 }

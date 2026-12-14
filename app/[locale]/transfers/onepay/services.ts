@@ -1,5 +1,6 @@
 "use client";
 
+import { appPath } from "@/app/utils/appPath";
 import { handleApiResponse } from "@/app/helpers/apiResponse";
 import type {
   CreateOnePayTransferPayload,
@@ -12,7 +13,7 @@ import type {
   ValidateOnePayTransferPayload,
 } from "./types";
 
-const API_ROOT = "/Companygw/api" as const;
+const API_ROOT = appPath("/api");
 
 const buildUrl = (
   path: string,

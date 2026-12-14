@@ -1,5 +1,6 @@
 "use client";
 
+import { appPath } from "@/app/utils/appPath";
 import React, { useState } from 'react';
 import { FaFilePdf } from 'react-icons/fa';
 import { StatementLine } from './services';
@@ -35,7 +36,7 @@ const PdfDownloadButton: React.FC<PdfDownloadButtonProps> = ({
       const fromDateFormatted = formatPdfDate(values.fromDate);
       const toDateFormatted = formatPdfDate(values.toDate);
       // Load the image from public/images/pdfbg.jpg
-      const bgImageBase64 = await loadImageAsBase64('/Companygw/images/pdfbg.jpg');
+      const bgImageBase64 = await loadImageAsBase64(appPath("/images/pdfbg.jpg"));
       generateStatementPdf(lines, {
         accountNumber: values.account,
         customerName: lines[0]?.nr1 || 'Customer Name',

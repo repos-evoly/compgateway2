@@ -196,7 +196,8 @@
 
 "use client";
 
-import React, { useState, useEffect, useRef } from "react";
+import { appPath } from "@/app/utils/appPath";
+import React, { useState, useEffect } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import * as Yup from "yup";
 import { FormikHelpers } from "formik";
@@ -205,7 +206,7 @@ import Form from "@/app/components/FormUI/Form";
 import FormInputIcon from "@/app/components/FormUI/FormInputIcon";
 import SubmitButton from "@/app/components/FormUI/SubmitButton";
 import { useRouter } from "next/navigation";
-import { loginRoutingHandler } from "@/app/helpers/authentication/authHandler";
+import { getPreferredAuthMessage, loginRoutingHandler } from "@/app/helpers/authentication/authHandler";
 import ErrorOrSuccessModal from "@/app/auth/components/ErrorOrSuccessModal";
 import AuthenticatorRecoveryPanel from "./AuthenticatorRecoveryPanel";
 
@@ -223,19 +224,24 @@ export default function VerificationForm({
   const router = useRouter();
   const locale = useLocale();
   const t = useTranslations("authenticatorRecovery");
+  const company = useTranslations("companySignIn");
 
   /* ----------------------- Local state ----------------------- */
   const [apiError, setApiError] = useState<string | null>(null);
   const [storedlogin, setStoredlogin] = useState<string | null>(null);
   const [recoverySetup, setRecoverySetup] = useState(false);
+  const [returnToLogin, setReturnToLogin] = useState(false);
 
   /* Modal for company-status fallback */
   const [modalOpen, setModalOpen] = useState(false);
   const [modalTitle, setModalTitle] = useState("");
   const [modalMessage, setModalMessage] = useState("");
 
-  /* Synchronous flag so we know whether fallback ran */
-  const fallbackTriggered = useRef(false);
+  const backToLogin = () => {
+    setModalOpen(false);
+    if (sourcePage === "qr") router.replace("/auth/login");
+    onClose();
+  };
 
   /* -------------------- Side-effects -------------------- */
   useEffect(() => {
@@ -259,6 +265,7 @@ export default function VerificationForm({
   ) => {
     helpers.setSubmitting(true);
     setApiError(null);
+    setReturnToLogin(false);
 
     try {
       if (!storedlogin) {
@@ -268,8 +275,8 @@ export default function VerificationForm({
 
       const endpoint =
         sourcePage === "qr"
-          ? `/Companygw/api/auth/verify-initial-2fa`
-          : `/Companygw/api/auth/verify-2fa`;
+          ? appPath(`/api/auth/verify-initial-2fa`)
+          : appPath(`/api/auth/verify-2fa`);
 
       const payload = {
         login: storedlogin,
@@ -284,7 +291,7 @@ export default function VerificationForm({
         cache: "no-store",
       });
 
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (process.env.NEXT_PUBLIC_AUTH_IP_DEBUG === "true") {
         const debugClientIp = data?.debugClientIp ?? data?.details?.debugClientIp;
         if (debugClientIp) {
@@ -293,8 +300,10 @@ export default function VerificationForm({
       }
 
       if (!res.ok || data?.success === false) {
-        const localizedMessage = locale === "ar" ? data?.messageAr : data?.messageEn;
-        setApiError(localizedMessage || t("verificationFailed"));
+        setApiError(getPreferredAuthMessage(data, t("verificationFailed")));
+        if (data.code === "AUTH_COMPANY_PROOF_REQUIRED" || data.code === "AUTH_COMPANY_STATUS_UNAVAILABLE") {
+          setReturnToLogin(true);
+        }
         return;
       }
 
@@ -304,22 +313,13 @@ export default function VerificationForm({
         sessionStorage.removeItem("auth_setup_token");
       }
 
-      /* Shared post-login routing
-         NOTE: new signature is (router, onCompanyNotApproved?) */
-      if (!data.accessToken || !data.refreshToken) {
-        onClose();
-        return;
-      }
-
-      await loginRoutingHandler(router, (status, msg) => {
-        fallbackTriggered.current = true;
-        setModalTitle(t("companyStatus", { status }));
-        setModalMessage(msg);
+      const routed = loginRoutingHandler(router, data.companyAccess, (status, msg) => {
+        setModalTitle(company("statusTitle"));
+        setModalMessage([company(status), msg].filter(Boolean).join(" "));
         setModalOpen(true);
       });
 
-      /* Close the 2FA overlay only if fallback didn’t show */
-      if (!fallbackTriggered.current) onClose();
+      if (routed) onClose();
     } catch {
       setApiError(t("verificationFailed"));
     } finally {
@@ -370,6 +370,11 @@ export default function VerificationForm({
                 {apiError}
               </p>
             )}
+            {returnToLogin && (
+              <button type="button" className="text-info-dark underline" onClick={backToLogin}>
+                {company("backToLogin")}
+              </button>
+            )}
 
             <div className="flex justify-end mt-6">
               <SubmitButton title={t("verificationConfirm")} Icon={FiShield} color="info-dark" />
@@ -387,7 +392,7 @@ export default function VerificationForm({
           isSuccess={false}
           title={modalTitle}
           message={modalMessage}
-          onClose={() => setModalOpen(false)}
+          onClose={backToLogin}
         />
       )}
     </>

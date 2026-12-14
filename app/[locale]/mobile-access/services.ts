@@ -1,5 +1,6 @@
 "use client";
 
+import { appPath } from "@/app/utils/appPath";
 import type {
   ActivationCodeResult,
   CreateActivationCodeRequest,
@@ -7,7 +8,7 @@ import type {
   MobileDevicePage,
 } from "./types";
 
-const API_ROOT = "/Companygw/api/mobile-access";
+const API_ROOT = appPath("/api/mobile-access");
 
 const parseResponse = async <T>(response: Response, fallback: string): Promise<T> => {
   const text = await response.text();

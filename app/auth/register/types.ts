@@ -48,19 +48,13 @@ export type TKycResponse = {
 
   export type TCompanyRegistrationInfo = {
     code: string;
-    name: string;
-    isActive: boolean;
-    registrationStatus: string;
     registrationStatusMessage: string | null;
-    kycRequestedAt: string | null;
-    kycReviewedAt: string | null;
     kycBranchId: string | null;
     kycLegalCompanyName: string | null;
     kycLegalCompanyNameLt: string | null;
     kycMobile: string | null;
     kycNationality: string | null;
     kycCity: string | null;
-    attachments: TAttachment[];
     adminContact: TAdminContact;
   };
   
@@ -90,4 +84,3 @@ export type TKycResponse = {
     lastName: string;
     phone: string;
   };
-  

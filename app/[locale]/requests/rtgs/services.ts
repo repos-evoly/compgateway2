@@ -1,11 +1,12 @@
 "use client";
 
+import { appPath } from "@/app/utils/appPath";
 import { handleApiResponse } from "@/app/helpers/apiResponse";
 import type { TKycResponse } from "@/app/auth/register/types";
 import type { TRTGSResponse, TRTGSValues } from "./types";
 
-const API_BASE = "/Companygw/api/requests/rtgs" as const;
-const KYC_API_BASE = "/Companygw/api/companies/kyc" as const;
+const API_BASE = appPath("/api/requests/rtgs");
+const KYC_API_BASE = appPath("/api/companies/kyc");
 
 const withCredentials = (init: RequestInit = {}): RequestInit => ({
   credentials: "include",

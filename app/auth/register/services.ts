@@ -1,4 +1,5 @@
 // app/auth/register/services.ts
+import { appPath } from "@/app/utils/appPath";
 import { handleApiResponse, ensureApiSuccess } from "@/app/helpers/apiResponse";
 import type {
   TAttachment,
@@ -9,7 +10,7 @@ import type {
   TRegisterResponse,
 } from "./types";
 
-const API_ROOT = "/Companygw/api" as const;
+const API_ROOT = appPath("/api");
 
 const withDefaults = (init: RequestInit = {}): RequestInit => ({
   cache: "no-store",
@@ -59,7 +60,8 @@ export async function uploadDocuments(
   code: string,
   email: string,
   passportFiles: File[],
-  birthFiles: File[]
+  birthFiles: File[],
+  completingRegistration = false
 ): Promise<void> {
   const allFiles = [...passportFiles, ...birthFiles];
   if (allFiles.length === 0) {
@@ -87,7 +89,9 @@ export async function uploadDocuments(
   formData.append("CreatedBy", email);
 
   const response = await fetch(
-    `${API_ROOT}/companies/${encodeURIComponent(code)}/attachments/UploadBatch`,
+    completingRegistration
+      ? completionUrl(code, "documents")
+      : `${API_ROOT}/companies/${encodeURIComponent(code)}/attachments/UploadBatch`,
     withDefaults({ method: "POST", body: formData })
   );
 
@@ -132,7 +136,7 @@ export async function getCompanyRegistrationInfoByCode(
   code: string
 ): Promise<TCompanyRegistrationInfo> {
   const response = await fetch(
-    `${API_ROOT}/companies/getInfo/${encodeURIComponent(code)}`,
+    completionUrl(code, "information"),
     withDefaults({ method: "GET" })
   );
 
@@ -143,11 +147,11 @@ export async function getCompanyRegistrationInfoByCode(
 }
 
 export async function editCompanyInfo(
-  userId: string,
+  code: string,
   data: TEditCompanyInfoPayload
 ): Promise<void> {
   const response = await fetch(
-    `${API_ROOT}/companies/public/users/${encodeURIComponent(userId)}/update`,
+    completionUrl(code, "information"),
     {
       ...withDefaults({
         method: "POST",
@@ -160,24 +164,31 @@ export async function editCompanyInfo(
   await ensureApiSuccess(response, "Failed to edit company info.");
 }
 
-export async function getCompanyAttachments(code: string): Promise<TAttachment[]> {
+function completionUrl(code: string, step: "information" | "documents"): string {
+  return `${API_ROOT}/company-access/${encodeURIComponent(code)}/${step}`;
+}
+
+export async function getCompletionDocuments(code: string): Promise<{
+  attachments: TAttachment[];
+  registrationStatusMessage?: string | null;
+}> {
   const response = await fetch(
-    `${API_ROOT}/companies/${encodeURIComponent(code)}/attachments`,
+    completionUrl(code, "documents"),
     withDefaults({ method: "GET" })
   );
 
-  return handleApiResponse<TAttachment[]>(
-    response,
-    "Failed to fetch attachments."
-  );
+  return handleApiResponse(response, "Failed to fetch attachments.");
 }
 
 export async function deleteAttachment(
   code: string,
-  attachmentId: string
+  attachmentId: string,
+  completingRegistration = false
 ): Promise<void> {
   const response = await fetch(
-    `${API_ROOT}/companies/${encodeURIComponent(code)}/attachments/${encodeURIComponent(attachmentId)}/delete`,
+    completingRegistration
+      ? `${completionUrl(code, "documents")}/${encodeURIComponent(attachmentId)}/delete`
+      : `${API_ROOT}/companies/${encodeURIComponent(code)}/attachments/${encodeURIComponent(attachmentId)}/delete`,
     withDefaults({ method: "POST" })
   );
 

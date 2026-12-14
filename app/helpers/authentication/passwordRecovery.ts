@@ -1,10 +1,11 @@
+import { appPath } from "@/app/utils/appPath";
 export type RecoveryVerification = { resetToken: string; expiresIn: number };
 
 export class RecoveryError extends Error {
   constructor(public readonly code: string) { super(code); }
 }
 
-const baseUrl = () => "/Companygw/api/auth";
+const baseUrl = () => appPath("/api/auth");
 
 async function post(path: string, payload: object): Promise<Record<string, unknown>> {
   const base = baseUrl();

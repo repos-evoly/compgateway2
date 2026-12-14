@@ -4,12 +4,15 @@ const { test } = require('node:test');
 const vm = require('node:vm');
 const ts = require('typescript');
 
-function client(fetch) {
+function client(fetch, basePath = '/Companygw') {
   const exports = {};
   const source = ts.transpileModule(readFileSync(require.resolve('../app/helpers/authentication/passwordRecovery.ts'), 'utf8'), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
   }).outputText;
-  vm.runInNewContext(source, { exports, fetch, process: { env: { NEXT_PUBLIC_AUTH_API: 'https://auth.example.test/api/auth/' } } });
+  vm.runInNewContext(source, { exports, fetch, require: (name) => {
+    assert.equal(name, '@/app/utils/appPath');
+    return { appPath: path => `${basePath}${path}` };
+  } });
   return exports;
 }
 const token = 'A'.repeat(64);
@@ -20,7 +23,7 @@ test('username and email use authenticator verification with leading-zero code p
     const api = client(async (url, init) => { call = { url, init }; return Response.json({ resetToken: token, expiresIn: 300 }); });
     const result = await api.verifyPasswordRecovery(login, '012345');
     assert.equal(result.resetToken, token);
-    assert.ok(call.url.endsWith('/password-recovery/verify'));
+    assert.equal(call.url, '/Companygw/api/auth/password-recovery/verify');
     assert.deepEqual(JSON.parse(call.init.body), { login: login.trim(), code: '012345' });
     assert.equal(call.init.cache, 'no-store');
   }
@@ -28,9 +31,9 @@ test('username and email use authenticator verification with leading-zero code p
 
 test('completion submits only reset authorization and matching password fields', async () => {
   let call;
-  const api = client(async (url, init) => { call = { url, init }; return Response.json({ success: true }); });
+  const api = client(async (url, init) => { call = { url, init }; return Response.json({ success: true }); }, '');
   await api.completePasswordRecovery(token, 'New-Password-123!', 'New-Password-123!');
-  assert.ok(call.url.endsWith('/password-recovery/complete'));
+  assert.equal(call.url, '/api/auth/password-recovery/complete');
   assert.deepEqual(JSON.parse(call.init.body), { resetToken: token, password: 'New-Password-123!', confirmPassword: 'New-Password-123!' });
 });
 

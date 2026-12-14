@@ -1,14 +1,13 @@
 "use client";
 
+import { appPath } from "@/app/utils/appPath";
 import { useEffect } from "react";
 
 const HEARTBEAT_INTERVAL_MS = 2 * 60 * 1000;
-const LOGIN_URL = "/Companygw/auth/login";
+const LOGIN_URL = appPath("/auth/login");
 
 type HeartbeatResponse = {
-  success?: boolean;
   status?: number;
-  code?: string;
 };
 
 function redirectToLogin(): void {
@@ -21,7 +20,7 @@ export default function SessionHeartbeat() {
 
     const sendHeartbeat = async () => {
       try {
-        const response = await fetch("/Companygw/api/auth/session/heartbeat", {
+        const response = await fetch(appPath("/api/auth/session/heartbeat"), {
           method: "POST",
           credentials: "include",
           cache: "no-store",
@@ -34,7 +33,7 @@ export default function SessionHeartbeat() {
           data = null;
         }
 
-        if (!stopped && (!response.ok || data?.success === false)) {
+        if (!stopped && [response.status, data?.status].some((status) => status === 401 || status === 403)) {
           redirectToLogin();
         }
       } catch {

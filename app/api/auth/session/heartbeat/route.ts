@@ -48,9 +48,9 @@ export async function POST(req: NextRequest) {
 
   const text = await upstream.text();
   const contentType = upstream.headers.get("content-type") ?? "application/json";
-  let parsed: { success?: boolean } | null = null;
+  let parsed: { status?: number } | null = null;
   try {
-    parsed = text ? (JSON.parse(text) as { success?: boolean }) : null;
+    parsed = text ? (JSON.parse(text) as { status?: number }) : null;
   } catch {
     parsed = null;
   }
@@ -60,7 +60,7 @@ export async function POST(req: NextRequest) {
     headers: { "Content-Type": contentType },
   });
 
-  if (!upstream.ok || parsed?.success === false) {
+  if (upstream.status === 401 || upstream.status === 403 || parsed?.status === 401 || parsed?.status === 403) {
     clearAuthCookies(res);
   }
 

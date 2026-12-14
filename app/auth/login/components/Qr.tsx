@@ -1,4 +1,5 @@
 ﻿"use client";
+import { appPath } from "@/app/utils/appPath";
 import React, { useEffect, useState } from "react";
 import Image from "next/image";
 import VerificationForm from "@/app/auth/login/components/VerificationForm";
@@ -48,7 +49,7 @@ const QRCodeDisplay: React.FC = () => {
 
     const fetchQRCode = async () => {
       try {
-        const response = await fetch(`/Companygw/api/auth/enable-2fa`, {
+        const response = await fetch(appPath(`/api/auth/enable-2fa`), {
           method: "POST",
           headers: {
             "Content-Type": "application/json",

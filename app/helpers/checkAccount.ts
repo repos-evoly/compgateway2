@@ -1,3 +1,4 @@
+import { appPath } from "@/app/utils/appPath";
 export type AccountInfo = {
   accountString: string;
   availableBalance: number;
@@ -10,7 +11,7 @@ export type AccountInfo = {
   branchName: string;
 };
 
-const API_ROOT = "/Companygw/api" as const;
+const API_ROOT = appPath("/api");
 
 export async function CheckAccount(accountNumber: string): Promise<AccountInfo[]> {
   const response = await fetch(

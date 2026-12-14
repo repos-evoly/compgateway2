@@ -330,8 +330,8 @@ import Divider from "./Divider";
 import LinkItem from "./LinkItem";
 import SidebarSkeleton from "./SidebarSkeleton";
 import NotificationPanel, { Notification } from "./NotificationPanel";
-
-const COMPANY_BASE_PATH = "/Companygw";
+import ErrorOrSuccessModal from "@/app/auth/components/ErrorOrSuccessModal";
+import { appPath, stripAppBasePath } from "@/app/utils/appPath";
 
 /* --------------------------------------------------
  * Helpers
@@ -373,12 +373,10 @@ const Sidebar = () => {
   const router = useRouter();
   const searchParams = useSearchParams();
   const t = useTranslations("sidebarItems");
+  const auth = useTranslations("companySignIn");
 
   /* ---------- locale ----------------------------- */
-  const basePath = pathname.startsWith("/Companygw") ? "/Companygw" : "";
-  const relativePath = basePath
-    ? pathname.slice(basePath.length) || "/"
-    : pathname || "/";
+  const relativePath = stripAppBasePath(pathname || "/");
   const normalizedPath = relativePath.startsWith("/")
     ? relativePath
     : `/${relativePath}`;
@@ -390,6 +388,8 @@ const Sidebar = () => {
   const [mobileView, setMobileView] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [submenuOpen, setSubmenuOpen] = useState<number | null>(null);
+  const [loggingOut, setLoggingOut] = useState(false);
+  const [logoutFailed, setLogoutFailed] = useState(false);
 
   useEffect(() => {
     const checkMobileView = () => {
@@ -515,10 +515,7 @@ const Sidebar = () => {
     const newLocale = currentLocale === "ar" ? "en" : "ar";
     const remainder = normalizedPath.replace(/^\/(en|ar)/, "") || "/";
     const suffix = remainder === "/" ? "" : remainder;
-    const relative = `/${newLocale}${suffix}`;
-    const fullPath = `${basePath}${relative}`.replace(/\/+/g, "/");
-
-    const nextPath = fullPath.startsWith("/") ? fullPath : `/${fullPath}`;
+    const nextPath = `/${newLocale}${suffix}`;
     const year = 60 * 60 * 24 * 365;
     document.cookie = `NEXT_LOCALE=${newLocale}; path=/; max-age=${year};`;
 
@@ -529,62 +526,24 @@ const Sidebar = () => {
     router.replace(finalUrl);
   };
 
-  const COOKIE_NAMES = [
-    "acceessToken", // legacy typo cookie kept for safety during logout
-    "accessToken",
-    "refreshToken",
-    "kycToken",
-    "statementAccounts",
-    "companyCode",
-    "permissions",
-    "servicePackageId",
-    "enabledTransactionCategories",
-  ] as const; // ensures this is a readonly tuple of string literals
-
-  const cookiePaths = Array.from(
-    new Set(
-      [basePath || undefined, COMPANY_BASE_PATH, "/"].filter(
-        (path): path is string => Boolean(path)
-      )
-    )
-  );
-  const isHttps =
-    typeof window !== "undefined" && window.location.protocol === "https:";
-
-  const clearCookie = (name: (typeof COOKIE_NAMES)[number]) => {
-    cookiePaths.forEach((path) => {
-      const commonAttrs = [
-        `path=${path}`,
-        "max-age=0",
-        "SameSite=Lax",
-        isHttps ? "secure" : undefined,
-      ]
-        .filter(Boolean)
-        .join("; ");
-
-      document.cookie = `${name}=; ${commonAttrs}`;
-      document.cookie = `${name}=; expires=${new Date(0).toUTCString()}; ${commonAttrs}`;
-    });
-  };
-
   const handleLogout = async (): Promise<void> => {
-    const logoutEndpoint = `${COMPANY_BASE_PATH}/api/auth/logout`;
-
+    if (loggingOut) return;
+    setLoggingOut(true);
+    setLogoutFailed(false);
     try {
-      await fetch(logoutEndpoint, { method: "POST", credentials: "include" });
-    } catch (error) {
-      console.error("Failed to notify backend about logout:", error);
-      try {
-        await fetch(`/api/auth/logout`, { method: "POST", credentials: "include" });
-      } catch (fallbackError) {
-        console.error("Fallback logout request also failed:", fallbackError);
-      }
+      const response = await fetch(appPath("/api/auth/logout"), {
+        method: "POST", credentials: "include", cache: "no-store",
+      });
+      const result = await response.json();
+      if (!response.ok || result?.success !== true) throw new Error("Unconfirmed logout");
+    } catch {
+      setLogoutFailed(true);
+      setLoggingOut(false);
+      return;
     }
-
-    COOKIE_NAMES.forEach(clearCookie);
-
-    const loginPath = `${COMPANY_BASE_PATH}/auth/login`;
-    window.location.replace(loginPath);
+    localStorage.removeItem("auth_login");
+    sessionStorage.removeItem("auth_setup_token");
+    window.location.replace(appPath("/auth/login"));
   };
 
   /* ------------------------------------------------
@@ -647,6 +606,7 @@ const Sidebar = () => {
             <div key={`sidebar-item-${idx}`} className="py-1">
               <button
                 onClick={handleLogout}
+                disabled={loggingOut}
                 className="flex items-center gap-2 w-full py-2 px-3 rounded-md text-sm text-gray-300 hover:text-white hover:bg-info-dark"
               >
                 {item.icon && <item.icon className="w-4 h-4" />}
@@ -724,6 +684,7 @@ const Sidebar = () => {
             <div key={`mobile-sidebar-item-${idx}`} className="py-1">
               <button
                 onClick={handleLogout}
+                disabled={loggingOut}
                 className="flex items-center gap-2 w-full py-2 px-3 rounded-md text-sm text-gray-300 hover:text-white hover:bg-secondary-light"
               >
                 {item.icon && <item.icon className="w-4 h-4" />}
@@ -778,6 +739,9 @@ const Sidebar = () => {
 
       {/* Choose which sidebar to render */}
       {mobileView ? mobileSidebar : desktopSidebar}
+      <ErrorOrSuccessModal isOpen={logoutFailed} isSuccess={false}
+        title={t("logout")} message={auth("logoutFailed")} okLabel={t("logout")}
+        onClose={() => setLogoutFailed(false)} />
     </>
   );
 };

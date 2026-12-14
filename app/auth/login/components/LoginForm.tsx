@@ -1,6 +1,8 @@
 "use client";
 
+import { appPath } from "@/app/utils/appPath";
 import React, { JSX, useState } from "react";
+import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import * as Yup from "yup";
 import Link from "next/link";
@@ -125,6 +127,7 @@ function URLBanner(): React.JSX.Element | null {
    ========================== */
 export default function LoginForm(): JSX.Element {
   const router = useRouter();
+  const company = useTranslations("companySignIn");
 
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -144,6 +147,7 @@ export default function LoginForm(): JSX.Element {
   });
 
   async function onLoginSubmit(values: LoginFormValues) {
+    setError(null);
     setLoading(true);
     await loginHandler(values, {
       router,
@@ -153,8 +157,8 @@ export default function LoginForm(): JSX.Element {
       },
       onError: (msg) => setError(msg),
       onCompanyNotApproved: (status, msg) => {
-        setModalTitle(`حالة الشركة: ${status}`);
-        setModalMessage(msg);
+        setModalTitle(company("statusTitle"));
+        setModalMessage([company(status), msg].filter(Boolean).join(" "));
         setModalOpen(true);
       },
     });
@@ -177,7 +181,7 @@ export default function LoginForm(): JSX.Element {
         {/* Logo */}
         <div className="flex justify-center mb-6">
           <Image
-            src="/Companygw/images/logo-trans.png"
+            src={appPath("/images/logo-trans.png")}
             alt="الشعار"
             width={80}
             height={80}

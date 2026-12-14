@@ -1,6 +1,7 @@
 // app/[locale]/certified-bank-statement/services.ts
 "use client";
 
+import { appPath } from "@/app/utils/appPath";
 import {
   CertifiedBankStatementRequest,
   CertifiedBankStatementRequestWithID,
@@ -49,7 +50,7 @@ type GetCertifiedBankStatementsResponse = {
   totalRecords: number;
 };
 
-const API_BASE = "/Companygw/api/requests/certified-bank-statement" as const;
+const API_BASE = appPath("/api/requests/certified-bank-statement");
 
 const withCredentials = (init: RequestInit = {}): RequestInit => ({
   credentials: "include",

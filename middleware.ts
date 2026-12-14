@@ -1,8 +1,6 @@
 /* ───────── middleware.ts (Companygw + locales, loop-proof) ───────── */
 import { NextResponse, type NextRequest } from "next/server";
-
-/* Config (keep BASE in sync with next.config basePath) */
-const BASE: string = "/Companygw";
+import { appPath } from "@/app/utils/appPath";
 
 const LOCALES = ["en", "ar"] as const;
 
@@ -60,7 +58,7 @@ export default function middleware(request: NextRequest) {
 
   /* 2) Landings: / and basePath → auth login */
   if (path === "/") {
-    return NextResponse.redirect(new URL(`${BASE}/auth/login`, url));
+    return NextResponse.redirect(new URL(appPath("/auth/login"), url));
   }
 
   /* 3) Auth zone is never guarded but gets security headers */
@@ -87,7 +85,7 @@ export default function middleware(request: NextRequest) {
   if (isLocalePath) {
     const token = request.cookies.get("accessToken")?.value ?? "";
     if (!token) {
-      return NextResponse.redirect(new URL(`${BASE}/auth/login`, url));
+      return NextResponse.redirect(new URL(appPath("/auth/login"), url));
     }
     return NextResponse.next();
   }

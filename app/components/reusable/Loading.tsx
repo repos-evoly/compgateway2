@@ -1,6 +1,7 @@
 /* A refined full-screen loading page using Tailwind only */
 "use client";
 
+import { appPath } from "@/app/utils/appPath";
 import React, { JSX } from "react";
 import Image from "next/image";
 import { FiLoader } from "react-icons/fi";
@@ -11,7 +12,7 @@ type LoadingPageProps = {
 };
 
 export default function LoadingPage({
-  logoSrc = "/Companygw/images/logo-trans.png",
+  logoSrc = appPath("/images/logo-trans.png"),
 }: LoadingPageProps): JSX.Element {
   return (
     <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-white via-slate-100 to-slate-200">

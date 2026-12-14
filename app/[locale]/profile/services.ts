@@ -1,7 +1,8 @@
+import { appPath } from "@/app/utils/appPath";
 import { handleApiResponse } from "@/app/helpers/apiResponse";
 import { Company } from "./types";
 
-const API_BASE = "/Companygw/api/profile/company" as const;
+const API_BASE = appPath("/api/profile/company");
 
 const withCredentials = (init: RequestInit = {}): RequestInit => ({
   credentials: "include",

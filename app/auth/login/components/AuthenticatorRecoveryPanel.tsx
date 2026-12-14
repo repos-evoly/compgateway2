@@ -1,5 +1,6 @@
 "use client";
 
+import { appPath } from "@/app/utils/appPath";
 import Image from "next/image";
 import { useTranslations } from "next-intl";
 import { useEffect, useState, type FormEvent } from "react";
@@ -12,7 +13,7 @@ class RecoveryError extends Error {
 }
 
 async function recoveryRequest(action: "request" | "status" | "setup" | "complete", attempt: string, code?: string, signal?: AbortSignal) {
-  const response = await fetch(`/Companygw/api/auth/2fa-recovery/${action}`, {
+  const response = await fetch(appPath(`/api/auth/2fa-recovery/${action}`), {
     method: "POST", cache: "no-store", headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ attempt, code }), signal,
   });

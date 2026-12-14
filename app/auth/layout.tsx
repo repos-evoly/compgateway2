@@ -35,7 +35,7 @@ export default async function AuthLayout({ children }: Props): Promise<React.JSX
   const preferredLocale = (await cookies()).get("NEXT_LOCALE")?.value.toLowerCase().split("-")[0];
   const locale = preferredLocale === "en" ? "en" : "ar";
   setRequestLocale(locale);
-  const { authenticatorRecovery } = await getMessages();
+  const { authenticatorRecovery, companySignIn } = await getMessages();
 
   // Comma-separated list of allowed URLs/paths (absolute enforces origin; relative resolved against current origin)
   const allowedRaw =
@@ -46,7 +46,7 @@ export default async function AuthLayout({ children }: Props): Promise<React.JSX
   return (
     <html className={`h-full ${cairo.className}`} lang="ar" dir="rtl">
       <body className="h-full flex flex-row">
-        <NextIntlClientProvider locale={locale} messages={{ authenticatorRecovery }}>
+        <NextIntlClientProvider locale={locale} messages={{ authenticatorRecovery, companySignIn }}>
           {children}
         </NextIntlClientProvider>
 

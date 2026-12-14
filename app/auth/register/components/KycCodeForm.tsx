@@ -1,5 +1,6 @@
 "use client";
 
+import { appPath } from "@/app/utils/appPath";
 import React, { useState } from "react";
 import * as Yup from "yup";
 import { FiKey, FiCheck } from "react-icons/fi";
@@ -60,7 +61,7 @@ export default function KycCodeForm({ onSuccess }: KycCodeFormProps) {
       {/* Logo */}
       <div className="flex justify-center mb-6">
         <Image
-          src="/Companygw/images/logo-trans.png"
+          src={appPath("/images/logo-trans.png")}
           alt="الشعار"
           width={80}
           height={80}

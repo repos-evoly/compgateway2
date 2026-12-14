@@ -29,13 +29,13 @@
 // to build for the live server at https://companygw.com/Companygw
 import createNextIntlPlugin from 'next-intl/plugin';
 
-const BASE_PATH = '/Companygw';
+const BASE_PATH = (process.env.NEXT_PUBLIC_APP_BASE_PATH ?? '/Companygw').trim().replace(/\/+$/, '');
 
 const withNextIntl = createNextIntlPlugin('./i18n.ts');
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  // Serve the app under /Companygw (affects routes and /public assets)
+  // A blank base path serves the app at the root of the production hostname.
   basePath: BASE_PATH,
   assetPrefix: BASE_PATH,
 

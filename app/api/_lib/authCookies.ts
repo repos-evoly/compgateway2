@@ -1,25 +1,19 @@
 import { NextResponse } from "next/server";
+import { APP_BASE_PATH } from "@/app/utils/appPath";
 
-export const COMPANY_GATEWAY_COOKIE_PATH = "/Companygw";
+const cookiePath = APP_BASE_PATH || "/";
+const legacyCookiePath = cookiePath === "/" ? "/Companygw" : "/";
 
 const AUTH_COOKIE_SECONDS = 60 * 180;
 const DEVICE_COOKIE_SECONDS = 60 * 60 * 24 * 365;
 const COOKIE_SECURE =
   process.env.NEXT_PUBLIC_COOKIE_SECURE?.trim().toLowerCase() !== "false";
 
-export const authCookieConfig = {
-  httpOnly: true as const,
-  secure: COOKIE_SECURE,
-  sameSite: "lax" as const,
-  path: COMPANY_GATEWAY_COOKIE_PATH,
-  maxAge: AUTH_COOKIE_SECONDS,
-};
-
 export const deviceCookieConfig = {
   httpOnly: true as const,
   secure: COOKIE_SECURE,
   sameSite: "lax" as const,
-  path: COMPANY_GATEWAY_COOKIE_PATH,
+  path: cookiePath,
   maxAge: DEVICE_COOKIE_SECONDS,
 };
 
@@ -44,15 +38,19 @@ function expireCookie(
   name: string,
   path: string,
 ): void {
-  response.cookies.set({
-    name,
-    value: "",
-    path,
-    httpOnly: true,
-    secure: COOKIE_SECURE,
-    sameSite: "lax",
-    maxAge: 0,
-  });
+  appendAuthCookie(response, name, "", path, 0);
+}
+
+export function appendAuthCookie(
+  response: NextResponse,
+  name: string,
+  value: string,
+  path: string,
+  maxAge: number
+): void {
+  // ResponseCookies is keyed by cookie name and cannot emit two paths for one name.
+  response.headers.append("Set-Cookie",
+    `${name}=${encodeURIComponent(value)}; Path=${path}; Max-Age=${maxAge}; HttpOnly; SameSite=Lax${COOKIE_SECURE ? "; Secure" : ""}`);
 }
 
 export function setCanonicalAuthCookies(
@@ -65,18 +63,15 @@ export function setCanonicalAuthCookies(
   ][]) {
     if (!value) continue;
 
-    // Previous refresh code wrote auth cookies at `/`. Remove those copies
-    // before issuing the canonical `/Companygw` cookie so requests cannot carry
-    // two different sessions under the same cookie name.
-    expireCookie(response, name, "/");
-    response.cookies.set(name, value, authCookieConfig);
+    // Prevent old cookies at the alternate path from competing with this session.
+    expireCookie(response, name, legacyCookiePath);
+    appendAuthCookie(response, name, value, cookiePath, AUTH_COOKIE_SECONDS);
   }
 }
 
 export function clearAuthCookies(response: NextResponse): void {
   for (const name of authCookieNames) {
-    expireCookie(response, name, COMPANY_GATEWAY_COOKIE_PATH);
-    expireCookie(response, name, "/");
+    clearCookieAtAllAuthPaths(response, name);
   }
 }
 
@@ -84,6 +79,6 @@ export function clearCookieAtAllAuthPaths(
   response: NextResponse,
   name: string,
 ): void {
-  expireCookie(response, name, COMPANY_GATEWAY_COOKIE_PATH);
-  expireCookie(response, name, "/");
+  expireCookie(response, name, cookiePath);
+  expireCookie(response, name, legacyCookiePath);
 }

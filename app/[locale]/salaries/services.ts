@@ -1,5 +1,6 @@
 "use client";
 
+import { appPath } from "@/app/utils/appPath";
 import { handleApiResponse } from "@/app/helpers/apiResponse";
 import type {
   PostSalaryCycleResponse,
@@ -10,7 +11,7 @@ import type {
 export type NewCycleEntry = { employeeId: number; salary: number };
 export type SubmitCycleResponse = { success: boolean; message: string };
 
-const API_ROOT = "/Companygw/api" as const;
+const API_ROOT = appPath("/api");
 
 const buildUrl = (path: string, params?: Record<string, string | number | undefined>): string => {
   const normalized = path.replace(/^\/+/, "");

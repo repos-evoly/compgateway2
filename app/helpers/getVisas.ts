@@ -1,6 +1,7 @@
+import { appPath } from "@/app/utils/appPath";
 import { VisaItemList } from "@/types";
 
-const API_BASE = "/Companygw/api/visas/company" as const;
+const API_BASE = appPath("/api/visas/company");
 
 export async function getVisas(): Promise<VisaItemList> {
   const res = await fetch(API_BASE, {

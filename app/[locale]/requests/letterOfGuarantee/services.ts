@@ -1,5 +1,6 @@
 "use client";
 
+import { appPath } from "@/app/utils/appPath";
 import type {
   LetterOfGuaranteeApiItem,
   LetterOfGuaranteeApiResponse,
@@ -7,7 +8,7 @@ import type {
 } from "./types";
 import { handleApiResponse } from "@/app/helpers/apiResponse";
 
-const API_BASE = "/Companygw/api/requests/credit-facility" as const;
+const API_BASE = appPath("/api/requests/credit-facility");
 
 const withCredentials = (init: RequestInit = {}): RequestInit => ({
   credentials: "include",

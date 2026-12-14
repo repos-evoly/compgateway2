@@ -1,5 +1,6 @@
 "use client";
 
+import { appPath } from "@/app/utils/appPath";
 import type {
   TCheckbookFormValues,
   TCheckbookResponse,
@@ -7,7 +8,7 @@ import type {
 } from "./types";
 import { handleApiResponse } from "@/app/helpers/apiResponse";
 
-const API_BASE = "/Companygw/api/requests/checkbook" as const;
+const API_BASE = appPath("/api/requests/checkbook");
 
 type SearchBy = string;
 

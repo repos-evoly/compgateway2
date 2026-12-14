@@ -1,7 +1,8 @@
+import { appPath } from "@/app/utils/appPath";
 import { handleApiResponse } from "@/app/helpers/apiResponse";
 import { Dashboard } from "./types";
 
-const API_ROOT = "/Companygw/api" as const;
+const API_ROOT = appPath("/api");
 
 export async function getDashboardData(code: string): Promise<Dashboard> {
   const response = await fetch(`${API_ROOT}/companies/${code}/dashboard`, {

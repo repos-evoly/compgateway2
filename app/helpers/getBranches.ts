@@ -1,3 +1,4 @@
+import { appPath } from "@/app/utils/appPath";
 /* --------------------------------------------------------------------------
    services/branches.ts
    – Helper to fetch all bank branches via the Next.js proxy.
@@ -5,7 +6,7 @@
 
 import { handleApiResponse } from "@/app/helpers/apiResponse";
 
-const API_BASE = "/Companygw/api/branches" as const;
+const API_BASE = appPath("/api/branches");
 
 export type Branch = {
   branchNumber: string;

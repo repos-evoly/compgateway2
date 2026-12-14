@@ -1,9 +1,10 @@
 "use client";
 
+import { appPath } from "@/app/utils/appPath";
 import { handleApiResponse } from "@/app/helpers/apiResponse";
 import type { CurrenciesResponse } from "./types";
 
-const API_BASE = "/Companygw/api/currencies" as const;
+const API_BASE = appPath("/api/currencies");
 
 export async function getCurrencies(
   page: number,

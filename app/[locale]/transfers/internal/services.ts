@@ -1,5 +1,6 @@
 "use client";
 
+import { appPath } from "@/app/utils/appPath";
 import { handleApiResponse } from "@/app/helpers/apiResponse";
 import type {
   CheckAccountResponse,
@@ -10,7 +11,7 @@ import type {
   TransfersCommision,
 } from "./types";
 
-const API_ROOT = "/Companygw/api" as const;
+const API_ROOT = appPath("/api");
 
 const buildUrl = (
   path: string,

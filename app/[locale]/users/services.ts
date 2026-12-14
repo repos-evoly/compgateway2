@@ -1,6 +1,7 @@
 // app/services/employees/services.ts
 "use client";
 
+import { appPath } from "@/app/utils/appPath";
 import Cookies from "js-cookie";
 import type {
   CompanyEmployee,
@@ -12,7 +13,7 @@ import type {
 } from "./types";
 import { handleApiResponse, ensureApiSuccess } from "@/app/helpers/apiResponse";
 
-const API_ROOT = "/Companygw/api" as const;
+const API_ROOT = appPath("/api");
 
 const decodeCookie = (value?: string): string =>
   value ? decodeURIComponent(value).replace(/^"|"$/g, "") : "";

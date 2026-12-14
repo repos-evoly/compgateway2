@@ -3,6 +3,7 @@
 
 export const dynamic = "force-dynamic";
 
+import { appPath } from "@/app/utils/appPath";
 import React, { useState } from "react";
 import type { FormikHelpers } from "formik";
 import type { TKycResponse, TRegisterFields } from "./types";
@@ -53,7 +54,7 @@ export default function RegisterPage() {
 
       if (response?.success === true) {
         resetForm();
-        window.location.href = `/Companygw/auth/register/uploadDocuments?companyCode=${values.companyCode}&email=${values.email}`;
+        window.location.href = appPath(`/auth/register/uploadDocuments?companyCode=${values.companyCode}&email=${values.email}`);
       } else {
         const apiMsg =
           typeof response?.message === "string" &&

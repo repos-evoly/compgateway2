@@ -1,5 +1,6 @@
 "use client";
 
+import { appPath } from "@/app/utils/appPath";
 import type {
   ForeignTransferDetailResponse,
   ForeignTransfersListResponse,
@@ -8,8 +9,8 @@ import type {
 import { handleApiResponse } from "@/app/helpers/apiResponse";
 import type { TKycResponse } from "@/app/auth/register/types";
 
-const API_BASE = "/Companygw/api/requests/foreign-transfers" as const;
-const KYC_API_BASE = "/Companygw/api/companies/kyc" as const;
+const API_BASE = appPath("/api/requests/foreign-transfers");
+const KYC_API_BASE = appPath("/api/companies/kyc");
 
 const withCredentials = (init: RequestInit = {}): RequestInit => ({
   credentials: "include",

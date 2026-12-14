@@ -30,9 +30,10 @@ type StatementApiResponseItem = {
   trxCode?: string; // optional; some APIs may provide transaction code
 };
 
+import { appPath } from "@/app/utils/appPath";
 import { handleApiResponse } from "@/app/helpers/apiResponse";
 
-const API_ROOT = "/Companygw/api" as const;
+const API_ROOT = appPath("/api");
 
 export async function getStatement({
   account,

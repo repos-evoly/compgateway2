@@ -1,5 +1,6 @@
 "use client";
 
+import { appPath } from "@/app/utils/appPath";
 import { handleApiResponse, ensureApiSuccess } from "@/app/helpers/apiResponse";
 import type {
   BeneficiariesApiResponse,
@@ -8,7 +9,7 @@ import type {
   BeneficiaryResponse,
 } from "./types";
 
-const API_BASE = "/Companygw/api/beneficiaries" as const;
+const API_BASE = appPath("/api/beneficiaries");
 
 const withCredentials = (init: RequestInit = {}): RequestInit => ({
   credentials: "include",

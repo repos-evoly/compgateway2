@@ -1,6 +1,7 @@
 // app/[locale]/requests/checkRequest/services.ts
 "use client";
 
+import { appPath } from "@/app/utils/appPath";
 import type {
   TCheckRequestFormValues,
   TCheckRequestsResponse,
@@ -13,9 +14,9 @@ import type { TKycResponse } from "@/app/auth/register/types";
 /* Config & helpers                                                    */
 /* ------------------------------------------------------------------ */
 
-const API_BASE = "/Companygw/api/requests/check-request" as const;
-const REPRESENTATIVES_API = "/Companygw/api/representatives" as const;
-const KYC_API_BASE = "/Companygw/api/companies/kyc" as const;
+const API_BASE = appPath("/api/requests/check-request");
+const REPRESENTATIVES_API = appPath("/api/representatives");
+const KYC_API_BASE = appPath("/api/companies/kyc");
 
 type HttpMethod = "GET" | "POST" | "PUT" | "DELETE";
 

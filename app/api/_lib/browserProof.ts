@@ -18,11 +18,13 @@ export async function browserProof(req: Request, token?: string, completion = fa
   if (extra !== undefined || !/^\d{10}$/.test(time) || Math.abs(Date.now() / 1000 - Number(time)) > 60 ||
       !/^[a-f0-9]{32}$/.test(nonce) || !/^[\w-]{122}$/.test(spki) || !/^[\w-]{86}$/.test(signature)) return null;
   try {
-    const binding = !token ? "" : req.headers.get("cookie")?.match(/(?:^|;\s*)cgBinding=([a-f0-9]{64})(?:;|$)/)?.[1];
+    let binding = "";
     if (token) {
       const payload = JSON.parse(Buffer.from(token.split(".")[1], "base64url").toString());
-      if (!binding || binding !== bindingId(completion ? token : payload.sessionId) ||
-          payload.browser_key !== bindingId(spki)) return null;
+      if (payload.browser_key !== bindingId(spki)) return null;
+      if (!completion && (typeof payload.sessionId !== "string" || !payload.sessionId)) return null;
+      // Verify the signed marker against the session itself, independent of cookie rewriting.
+      binding = bindingId(completion ? token : payload.sessionId);
     }
     const pub = Buffer.from(spki, "base64url");
     const key = createPublicKey({ format: "der", type: "spki", key: pub });

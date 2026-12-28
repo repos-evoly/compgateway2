@@ -1,3 +1,4 @@
+import { browserProof, boundFetch, proofError } from "@/app/api/_lib/browserProof";
 import { cookies } from "next/headers";
 import { NextRequest, NextResponse } from "next/server";
 
@@ -71,6 +72,8 @@ const forward = async (
     return NextResponse.json({ message: "Missing access token" }, { status: 401 });
   }
 
+  const proof = await browserProof(req, accessToken);
+  if (!proof) return proofError();
   const target = buildTargetUrl(code, userId, req.nextUrl.search);
 
   if (method !== "GET") {
@@ -95,7 +98,7 @@ const forward = async (
 
   let upstream: Response;
   try {
-    upstream = await fetch(target.toString(), init);
+    upstream = await boundFetch(proof, "gate", target.toString(), init);
   } catch (error) {
     const message = error instanceof Error ? error.message : "Failed to reach upstream";
     return NextResponse.json({ message }, { status: 502 });

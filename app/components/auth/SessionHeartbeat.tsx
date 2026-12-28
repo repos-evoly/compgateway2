@@ -3,7 +3,7 @@
 import { appPath } from "@/app/utils/appPath";
 import { useEffect } from "react";
 
-const HEARTBEAT_INTERVAL_MS = 2 * 60 * 1000;
+const HEARTBEAT_INTERVAL_MS = 30_000;
 const LOGIN_URL = appPath("/auth/login");
 
 type HeartbeatResponse = {
@@ -17,8 +17,17 @@ function redirectToLogin(): void {
 export default function SessionHeartbeat() {
   useEffect(() => {
     let stopped = false;
+    let lastInput = Date.now();
+    let lastSent = 0;
+    const events = ["pointerdown", "keydown", "scroll", "touchstart", "input"];
+    const onInput = (event: Event) => {
+      if (event.isTrusted) lastInput = Date.now();
+    };
+    events.forEach(name => window.addEventListener(name, onInput, true));
 
     const sendHeartbeat = async () => {
+      if (document.hidden || lastInput <= lastSent) return;
+      const activity = lastInput;
       try {
         const response = await fetch(appPath("/api/auth/session/heartbeat"), {
           method: "POST",
@@ -26,6 +35,7 @@ export default function SessionHeartbeat() {
           cache: "no-store",
         });
 
+        if (response.ok) lastSent = activity;
         let data: HeartbeatResponse | null = null;
         try {
           data = (await response.json()) as HeartbeatResponse;
@@ -43,10 +53,17 @@ export default function SessionHeartbeat() {
 
     // Refresh the session as soon as the authenticated shell mounts. Waiting
     // here can let the first protected page requests race the idle timeout.
-    void sendHeartbeat();
-    const interval = window.setInterval(sendHeartbeat, HEARTBEAT_INTERVAL_MS);
+    const schedule = () => {
+      if (stopped || document.hidden || lastInput <= lastSent) return;
+      // Re-read HttpOnly cookies on the server after any other tab rotates them.
+      if (navigator.locks) void navigator.locks.request("company-heartbeat", () => stopped ? undefined : sendHeartbeat());
+      else void sendHeartbeat();
+    };
+    schedule();
+    const interval = window.setInterval(schedule, HEARTBEAT_INTERVAL_MS);
 
     return () => {
+      events.forEach(name => window.removeEventListener(name, onInput, true));
       stopped = true;
       window.clearInterval(interval);
     };

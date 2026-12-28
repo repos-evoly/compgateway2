@@ -1,3 +1,5 @@
+const { webcrypto: crypto, createHash, randomBytes } = require('node:crypto');
+const testSecret = randomBytes(32).toString('hex');
 const assert = require('node:assert/strict');
 const { readFileSync } = require('node:fs');
 const { dirname, resolve } = require('node:path');
@@ -6,7 +8,7 @@ const vm = require('node:vm');
 const ts = require('typescript');
 const { NextRequest } = require('next/server');
 
-function loadSource(entry, fetch, basePath = '/Companygw') {
+function loadSource(entry, fetch, basePath = '/Companygw', relaySecret = testSecret) {
   const cached = new Map();
   const importFile = (file) => {
     if (cached.has(file)) return cached.get(file);
@@ -16,8 +18,9 @@ function loadSource(entry, fetch, basePath = '/Companygw') {
       compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
     });
     vm.runInNewContext(source.outputText, {
-      exports, fetch, Headers, AbortSignal, URL,
+      exports, fetch, Headers, AbortSignal, URL, Buffer, crypto, btoa, TextEncoder, Request, Response, Uint8Array, ArrayBuffer,
       process: { env: {
+        CG_WEB_PROOF_KEY: relaySecret,
         NEXT_PUBLIC_AUTH_API: 'https://auth.example.test/api/auth',
         NEXT_PUBLIC_APP_BASE_PATH: basePath,
       } },
@@ -32,9 +35,44 @@ function loadSource(entry, fetch, basePath = '/Companygw') {
   return importFile(resolve(__dirname, '..', entry));
 }
 
-const request = (route, cookie, body, basePath = '/Companygw') => new NextRequest(`https://gateway.example.test${basePath}/api/auth/${route}`, {
-  method: 'POST', headers: { Cookie: cookie, 'Content-Type': 'application/json' },
-  body: JSON.stringify(body ?? {}),
+const hash = value => createHash('sha256').update(value).digest('hex');
+const makePair = () => crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign','verify']);
+const signer = loadSource('app/lib/browserProof.ts');
+const browser = makePair();
+const session = async pair => {
+  const spki = Buffer.from(await crypto.subtle.exportKey('spki', pair.publicKey)).toString('base64url');
+  return 'test.' + Buffer.from(JSON.stringify({sessionId:'session', browser_key:hash(spki)})).toString('base64url') + '.test';
+};
+const request = async (route, cookie, body, basePath = '/Companygw') => {
+  const pair = await browser;
+  const binding = route === 'logout' ? hash('session') : '';
+  if (binding) cookie = cookie.replace('active-session', await session(pair)) + '; cgBinding=' + binding;
+  const req = new NextRequest('https://gateway.example.test' + basePath + '/api/auth/' + route, {
+    method: 'POST', headers: { Cookie: cookie, 'Content-Type': 'application/json' },
+    body: JSON.stringify(body ?? {}),
+  });
+  req.headers.set('X-CG-Browser', await signer.signRequest(req, pair, binding));
+  return req;
+};
+
+test('a copied session needs the original non-exportable key and an unchanged request', async () => {
+  const { browserProof } = loadSource('app/api/_lib/browserProof.ts', undefined, '');
+  const pair = await browser;
+  assert.equal(pair.privateKey.extractable, false);
+  await assert.rejects(crypto.subtle.exportKey('pkcs8', pair.privateKey));
+  const token = await session(pair);
+  const address = 'https://gateway.example.test/api/example?value=1';
+  const headers = new Headers({Cookie: 'cgBinding=' + hash('session')});
+  const make = (body='one', url=address) => new Request(url, {method:'POST',body,headers});
+  assert.equal(await browserProof(make(), token), null);
+  headers.set('X-CG-Browser', await signer.signRequest(make(), await makePair(), hash('session')));
+  assert.equal(await browserProof(make(), token), null);
+  headers.set('X-CG-Browser', await signer.signRequest(make(), pair, hash('session')));
+  assert.ok(await browserProof(make(), token));
+  assert.equal(await browserProof(make('two'), token), null);
+  assert.equal(await browserProof(make('one', address + '2'), token), null);
+  headers.set('X-CG-Browser', await signer.signRequest(make(), pair, hash('other-session')));
+  assert.equal(await browserProof(make(), token), null);
 });
 
 test('routes the bank statuses to the existing completion and dashboard pages', () => {
@@ -61,12 +99,28 @@ test('the root and protected routes redirect to login under the selected base pa
   }
 });
 
+const challengeHeaders = init => ({
+  headers: { 'X-CG-Browser-Key': init.headers.get('X-CG-Relay').split('.')[2] }
+});
+
+test('old or mismatched CompAuth cannot start a second-factor flow', async () => {
+  for (const data of [{requiresTwoFactor:true}, {requiresTwoFactorEnable:true}]) {
+    for (const headers of [{}, {'X-CG-Browser-Key':'wrong'}]) {
+      const { POST } = loadSource('app/api/auth/login/route.ts', async () => Response.json(data,{headers}));
+      const response = await POST(await request('login',''));
+      assert.equal(response.status,503);
+      assert.equal((await response.json()).code,'AUTH_BROWSER_BINDING_UNAVAILABLE');
+      assert.equal(response.headers.has('set-cookie'),false);
+    }
+  }
+});
+
 test('sign-in keeps the password proof server-side and document access uses only its scoped cookie', async () => {
-  const { POST } = loadSource('app/api/auth/login/route.ts', async (url) => {
+  const { POST } = loadSource('app/api/auth/login/route.ts', async (url, init) => {
     assert.match(url, /\/company\/login$/);
-    return Response.json({ passwordProof: 'private-proof', deviceId: 'browser-a', requiresTwoFactor: true });
+    return Response.json({ passwordProof: 'private-proof', deviceId: 'browser-a', requiresTwoFactor: true }, challengeHeaders(init));
   });
-  const login = await POST(request('login', '', { login: 'test-user', password: 'test-password' }));
+  const login = await POST(await request('login', '', { login: 'test-user', password: 'test-password' }));
   assert.equal((await login.json()).passwordProof, undefined);
   assert.match(login.headers.get('set-cookie'), /companySignInProof=private-proof; Path=\/Companygw\/api\/auth/);
   const { handleTwoFactorVerification } = loadSource('app/api/auth/_twoFactorProxy.ts', async (url, init) => {
@@ -79,7 +133,7 @@ test('sign-in keeps the password proof server-side and document access uses only
     });
   });
   const verification = await handleTwoFactorVerification(
-    request('verify-2fa', 'companySignInProof=private-proof; authDeviceId=browser-a', { token: '012345' }), 'verify-2fa');
+    await request('verify-2fa', 'companySignInProof=private-proof; authDeviceId=browser-a', { token: '012345' }), 'verify-2fa');
   const data = await verification.json();
   assert.equal(data.companyAccess.status, 'missingsDocuments');
   assert.equal(data.completionToken, undefined);
@@ -93,7 +147,7 @@ test('approved login keeps session tokens in HttpOnly cookies and expires the le
     companyAccess: { status: 'approved', companyCode: '123456', profile: {} },
     accessToken: 'access', refreshToken: 'refresh', kycToken: 'kyc', sessionId: 'session',
   }));
-  const response = await POST(request('login', ''));
+  const response = await POST(await request('login', ''));
   assert.equal((await response.json()).accessToken, undefined);
   const cookies = response.headers.get('set-cookie');
   assert.match(cookies, /accessToken=; Path=\/; Max-Age=0/);
@@ -107,16 +161,16 @@ test('root-host login and recovery cookies use root and scoped API paths', async
     accessToken: 'access', refreshToken: 'refresh', kycToken: 'kyc', sessionId: 'session', deviceId: 'browser-a',
   };
   const { POST } = loadSource('app/api/auth/login/route.ts', async () => Response.json(approved), '');
-  const response = await POST(request('login', '', {}, ''));
+  const response = await POST(await request('login', '', {}, ''));
   const cookies = response.headers.get('set-cookie');
   assert.match(cookies, /accessToken=access; Path=\/; Max-Age=10800; HttpOnly/);
   assert.match(cookies, /accessToken=; Path=\/Companygw; Max-Age=0/);
   assert.match(cookies, /authDeviceId=browser-a; Path=\/;/);
 
-  const { POST: challenge } = loadSource('app/api/auth/login/route.ts', async () => Response.json({
+  const { POST: challenge } = loadSource('app/api/auth/login/route.ts', async (_, init) => Response.json({
     requiresTwoFactor: true, passwordProof: 'private-proof', webRecoveryProof: 'recovery-proof',
-  }), '');
-  const challengeResponse = await challenge(request('login', '', {}, ''));
+  }, challengeHeaders(init)), '');
+  const challengeResponse = await challenge(await request('login', '', {}, ''));
   const proofCookies = challengeResponse.headers.get('set-cookie');
   assert.match(proofCookies, /companySignInProof=private-proof; Path=\/api\/auth/);
   assert.match(proofCookies, /authenticatorRecoveryProof=[^;]+; Path=\/api\/auth/);
@@ -129,7 +183,7 @@ test('logout preserves credentials for retry when the upstream cannot confirm re
     async () => { throw new Error('unavailable'); },
   ]) {
     const { POST } = loadSource('app/api/auth/logout/_shared.ts', fetch);
-    const response = await POST(request('logout', 'accessToken=active-session'));
+    const response = await POST(await request('logout', 'accessToken=active-session'));
     assert.equal(response.status, 502);
     assert.equal((await response.json()).success, false);
     assert.equal(response.headers.get('set-cookie'), null);
@@ -139,14 +193,66 @@ test('logout preserves credentials for retry when the upstream cannot confirm re
 test('confirmed logout sends the current session identity and expires every auth cookie at both paths', async () => {
   const { POST } = loadSource('app/api/auth/logout/_shared.ts', async (url, init) => {
     assert.match(url, /\/logout$/);
-    assert.equal(init.headers.Authorization, 'Bearer active-session');
+    assert.equal(init.headers.get('Authorization'), 'Bearer ' + await session(await browser));
+    assert.ok(init.headers.has('X-CG-Relay'));
     return Response.json({ success: true });
   });
-  const response = await POST(request('logout', 'accessToken=active-session; accessToken=old-root-copy'));
+  const response = await POST(await request('logout', 'accessToken=active-session; accessToken=old-root-copy'));
   assert.equal((await response.json()).success, true);
   const cookies = response.headers.get('set-cookie');
   for (const name of ['accessToken', 'refreshToken', 'kycToken', 'authSessionId']) {
     assert.ok(cookies.includes(`${name}=; Path=/Companygw; Max-Age=0`));
     assert.ok(cookies.includes(`${name}=; Path=/; Max-Age=0`));
   }
+});
+
+test('Next and CompAuth agree on the translated request signature', async () => {
+  const proof = { time: '1700000000', nonce: '1'.repeat(32), key: '2'.repeat(64) };
+  const relay = loadSource('app/api/_lib/browserProof.ts', (_, init) => {
+    assert.equal(init.headers.get('X-CG-Relay'),
+      [proof.time, proof.nonce, proof.key, 'wqFmFmJe58Dh3MphyxbPJKLho9HA0FOFR99X_w3fxxM'].join('.'));
+    return new Response();
+  }, '', '0'.repeat(64));
+  await relay.boundFetch(proof, 'auth', 'https://example.test/compauthapi/api/demo?a=1', {
+    method: 'POST', headers: { Authorization: 'Bearer sample', 'Content-Type': 'application/json' }, body: '{}'
+  });
+});
+
+test('verify the public URL when Next strips the configured base path', async () => {
+  const { browserProof } = loadSource('app/api/_lib/browserProof.ts');
+  const pair = await browser;
+  const origin = 'http://localhost:3000';
+  const path = '/api/auth/login';
+  const init = {method: 'POST', headers: {'Content-Type': 'application/json'}, body: '{}'};
+  const signed = await signer.signRequest(new Request(origin + '/Companygw' + path, init), pair, '');
+  const received = route => new NextRequest(origin + route, {
+    ...init, headers: {...init.headers, 'X-CG-Browser': signed}
+  });
+  assert.ok(await browserProof(received(path)));
+  assert.ok(await browserProof(received('/Companygw' + path)));
+  assert.equal(await browserProof(received('/api/auth/verify-2fa')), null);
+  assert.equal(await browserProof(received('/wrong' + path)), null);
+});
+
+test('approved verification cookies let the original browser send its first heartbeat', async () => {
+  const pair = await browser;
+  const token = await session(pair);
+  const verify = loadSource('app/api/auth/_twoFactorProxy.ts', async () => Response.json({
+    companyAccess: { status:'approved' }, accessToken:token, refreshToken:'refresh', sessionId:'session'
+  }));
+  const verified = await verify.handleTwoFactorVerification(
+    await request('verify-2fa', 'companySignInProof=proof'), 'verify-2fa');
+  const cookies = verified.headers.getSetCookie().filter(line => !line.includes('Max-Age=0'))
+    .map(line => line.split(';')[0]).join('; ');
+  const binding = cookies.match(/cgBinding=([0-9a-f]{64})/)[1];
+  const path = '/api/auth/session/heartbeat';
+  const options = {method:'POST',headers:{Cookie:cookies}};
+  const incoming = new NextRequest('http://localhost:3000'+path, options);
+  incoming.headers.set('X-CG-Browser', await signer.signRequest(
+    new Request('http://localhost:3000/Companygw'+path,options),pair,binding));
+  const heartbeat = loadSource('app/api/auth/session/heartbeat/route.ts', async (_, init) => {
+    assert.equal(init.headers.get('authorization'),'Bearer '+token);
+    return Response.json({success:true});
+  });
+  assert.equal((await heartbeat.POST(incoming)).status,200);
 });

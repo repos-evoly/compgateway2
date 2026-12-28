@@ -11,6 +11,10 @@ const forward: Handler = async (req, context) => {
   const params = await context.params;
   const segments = params.proxy ?? [];
 
+  if (segments.some(segment => !segment || segment === "." || segment === ".." ||
+      /[\\/%:?#\x00-\x1f]/.test(segment)) || /^(admin|internal|auth)$/i.test(segments[0])) {
+    return new Response(null, { status: 400 });
+  }
   const originalPath = segments.join("/");
   const originalMethod = req.method;
 

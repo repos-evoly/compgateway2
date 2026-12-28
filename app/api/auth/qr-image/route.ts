@@ -21,7 +21,7 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
       headers: {
         Accept: req.headers.get("accept") ?? "*/*",
       },
-      cache: "no-store",
+      cache: "no-store", redirect: "error",
     });
   } catch (err) {
     const message = err instanceof Error ? err.message : "Failed to reach QR image";
@@ -33,6 +33,9 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
     return NextResponse.json({ message }, { status: upstream.status });
   }
 
+  if (upstream.headers.get("content-type")?.split(";")[0] !== "image/png") {
+    return NextResponse.json({ message: "Invalid image response" }, { status: 502 });
+  }
   const arrayBuffer = await upstream.arrayBuffer();
   const response = new NextResponse(Buffer.from(arrayBuffer), {
     headers: {

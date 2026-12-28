@@ -1,3 +1,4 @@
+import { bindingId } from "@/app/api/_lib/browserProof";
 import { NextRequest, NextResponse } from "next/server";
 import {
   appendAuthCookie,
@@ -30,10 +31,6 @@ export type CompanyAuthResponse = {
 
 export function authForwardingHeaders(req: NextRequest): Headers {
   const headers = new Headers({ "Content-Type": "application/json" });
-  for (const name of ["x-forwarded-for", "x-real-ip", "forwarded"]) {
-    const value = req.headers.get(name);
-    if (value) headers.set(name, value);
-  }
   const cookies = ["authDeviceId", "authSessionId"].flatMap((name) => {
     const value = req.cookies.get(name)?.value;
     return value ? [`${name}=${encodeURIComponent(value)}`] : [];
@@ -55,8 +52,14 @@ export function publicSignInData({
 export function applySignInCookies(response: NextResponse, data: CompanyAuthResponse, isLogin: boolean) {
   response.headers.set("Cache-Control", "no-store");
   if (data.deviceId) response.cookies.set("authDeviceId", data.deviceId, deviceCookieConfig);
+  if (data.companyAccess) {
+    const value = data.companyAccess.status === "approved" ? data.sessionId : data.completionToken;
+    response.cookies.set("cgBinding", value ? bindingId(value) : "", {
+      ...deviceCookieConfig, httpOnly: false, maxAge: value ? (data.sessionId ? 10800 : 1200) : 0,
+    });
+  }
   if (isLogin || data.companyAccess) {
-    appendAuthCookie(response, companyProofCookie, data.passwordProof ?? "", proofPath, data.passwordProof ? 600 : 0);
+    appendAuthCookie(response, companyProofCookie, data.passwordProof ?? "", proofPath, data.passwordProof ? 120 : 0);
   }
   if (!data.companyAccess) {
     if (isLogin && data.passwordProof) appendAuthCookie(response, completionCookie, "", completionPath, 0);

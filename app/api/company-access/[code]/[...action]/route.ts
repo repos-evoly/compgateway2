@@ -1,3 +1,4 @@
+import { browserProof, boundFetch, proofError } from "@/app/api/_lib/browserProof";
 import { NextRequest, NextResponse } from "next/server";
 import { buildBaseApiUrl, nextResponseFrom } from "@/app/api/_lib/authProxy";
 import { completionCookie } from "@/app/api/auth/_companySignIn";
@@ -27,11 +28,13 @@ async function forward(req: NextRequest, context: Context, method: "GET" | "POST
   const token = req.cookies.get(completionCookie)?.value;
   if (!token) return new NextResponse(null, { status: 401 });
 
+  const proof = await browserProof(req, token, true);
+  if (!proof) return proofError();
   const target = buildBaseApiUrl(`company-access/${encodeURIComponent(code)}/${action.join("/")}`);
   const headers = new Headers({ Authorization: `Bearer ${token}`, Accept: "application/json" });
   const contentType = req.headers.get("content-type");
   if (contentType) headers.set("Content-Type", contentType);
-  const upstream = await fetch(target, {
+  const upstream = await boundFetch(proof, "gate", target, {
     method,
     headers,
     body: method === "POST" ? await req.arrayBuffer() : undefined,

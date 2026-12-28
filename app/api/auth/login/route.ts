@@ -1,3 +1,4 @@
+import { browserProof, boundFetch, proofError } from "@/app/api/_lib/browserProof";
 import { NextRequest, NextResponse } from "next/server";
 import { randomBytes } from "node:crypto";
 import { isRecoveryBrowserKey, recoveryBrowserCookie, recoveryBrowserHeader, recoveryCookieConfig, recoveryProofCookie } from "../_authenticatorRecovery";
@@ -13,13 +14,15 @@ if (!AUTH_BASE) {
 }
 
 export async function POST(req: NextRequest) {
+  const browser = await browserProof(req);
+  if (!browser) return proofError();
   const body = await req.text();
   const headers = authForwardingHeaders(req);
   const existingBrowserKey = req.cookies.get(recoveryBrowserCookie)?.value;
   const browserKey = isRecoveryBrowserKey(existingBrowserKey) ? existingBrowserKey : randomBytes(32).toString("hex");
   headers.set(recoveryBrowserHeader, browserKey);
 
-  const upstream = await fetch(`${AUTH_BASE}/company/login`, {
+  const upstream = await boundFetch(browser, "auth", `${AUTH_BASE}/company/login`, {
     method: "POST",
     redirect: "error",
     headers,
@@ -42,6 +45,17 @@ export async function POST(req: NextRequest) {
     data = JSON.parse(text) as CompanyAuthResponse;
   } catch {
     return NextResponse.json({ success: false }, { status: 502 });
+  }
+
+  // Older CompAuth deployments issue unbound tokens that fail on the first heartbeat.
+  if ((data.requiresTwoFactor || data.requiresTwoFactorEnable) &&
+      upstream.headers.get("X-CG-Browser-Key") !== browser.key) {
+    const messageEn = "The sign-in service needs a security update. Please contact your administrator.";
+    return NextResponse.json({
+      success: false, status: 503, code: "AUTH_BROWSER_BINDING_UNAVAILABLE",
+      message: messageEn, messageEn,
+      messageAr: "خدمة تسجيل الدخول بحاجة إلى تحديث أمني. يرجى التواصل مع مسؤول النظام.",
+    }, { status: 503, headers: { "Cache-Control": "no-store" } });
   }
 
   const { webRecoveryProof } = data;

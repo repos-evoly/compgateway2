@@ -1,5 +1,7 @@
+import { browserProof, boundFetch, proofError } from "@/app/api/_lib/browserProof";
 import { NextRequest, NextResponse } from "next/server";
-import { clearAuthCookies } from "@/app/api/_lib/authCookies";
+import { fetchRefreshTokensSingleFlight } from "@/app/api/_lib/authProxy";
+import { clearAuthCookies, setCanonicalAuthCookies } from "@/app/api/_lib/authCookies";
 
 const AUTH_BASE = process.env.NEXT_PUBLIC_AUTH_API;
 
@@ -36,14 +38,24 @@ export async function POST(req: NextRequest) {
     return res;
   }
 
+  const proof = await browserProof(req, accessToken);
+  if (!proof) return proofError();
   const cookieHeader = buildCookieHeader(req);
-  const upstream = await fetch(`${AUTH_BASE}/session/heartbeat`, {
+  const refreshToken = req.cookies.get("refreshToken")?.value;
+  let expires = 0;
+  try {
+    // Timing hint only. Both credentials are validated by CompAuth.
+    expires = Number(JSON.parse(Buffer.from(accessToken.split(".")[1], "base64url").toString()).exp);
+  } catch { /* let the server reject a malformed token */ }
+  const rotated = refreshToken && expires && expires * 1000 <= Date.now() + 60_000
+    ? await fetchRefreshTokensSingleFlight(accessToken, refreshToken, proof) : null;
+  const upstream = await boundFetch(proof, "auth", `${AUTH_BASE}/session/heartbeat`, {
     method: "POST",
     headers: {
-      Authorization: `Bearer ${accessToken}`,
+      Authorization: `Bearer ${rotated?.accessToken ?? accessToken}`,
       ...(cookieHeader ? { Cookie: cookieHeader } : {}),
     },
-    cache: "no-store",
+    cache: "no-store", redirect: "error",
   });
 
   const text = await upstream.text();
@@ -60,6 +72,7 @@ export async function POST(req: NextRequest) {
     headers: { "Content-Type": contentType },
   });
 
+  if (rotated) setCanonicalAuthCookies(res, { accessToken: rotated.accessToken, refreshToken: rotated.refreshToken, authSessionId: rotated.sessionId });
   if (upstream.status === 401 || upstream.status === 403 || parsed?.status === 401 || parsed?.status === 403) {
     clearAuthCookies(res);
   }

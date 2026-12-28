@@ -31,14 +31,11 @@ export const resolveAuthAssetUrl = (rawPath: string): URL => {
 
   const trimmed = rawPath.trim();
 
-  if (/^https?:\/\//i.test(trimmed)) {
-    const candidate = new URL(trimmed);
-    if (!candidate.href.startsWith(authRoot.href)) {
-      throw new Error("URL outside of auth root");
-    }
-    return candidate;
+  const candidate = new URL(trimmed.replace(/^\/+/, ""), authRoot);
+  if (candidate.origin !== authRoot.origin || !candidate.pathname.startsWith(authRoot.pathname) ||
+      candidate.username || candidate.password || candidate.search || candidate.hash ||
+      !/^[a-z0-9_/-]+\.png$/i.test(candidate.pathname.slice(authRoot.pathname.length))) {
+    throw new Error("Invalid QR image path");
   }
-
-  const normalized = trimmed.replace(/^\/+/, "");
-  return new URL(normalized, authRoot);
+  return candidate;
 };

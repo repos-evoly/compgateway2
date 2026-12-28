@@ -1,3 +1,4 @@
+import BrowserProof from "@/app/lib/browserProof";
 /* app/auth/layout.tsx – allow-list enforcement for selected auth pages */
 import localFont from "next/font/local";
 import { cookies } from "next/headers";
@@ -46,6 +47,7 @@ export default async function AuthLayout({ children }: Props): Promise<React.JSX
   return (
     <html className={`h-full ${cairo.className}`} lang="ar" dir="rtl">
       <body className="h-full flex flex-row">
+        <BrowserProof />
         <NextIntlClientProvider locale={locale} messages={{ authenticatorRecovery, companySignIn }}>
           {children}
         </NextIntlClientProvider>

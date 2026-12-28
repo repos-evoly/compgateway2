@@ -36,7 +36,8 @@ export async function POST(req: NextRequest) {
     try {
       data.qrCodeUrl = resolveAuthAssetUrl(qrCodePath).toString();
     } catch {
-      data.qrCodeUrl = qrCodePath;
+      delete data.qrCodeUrl;
+      delete data.qrCodePath;
     }
   }
 

@@ -1,3 +1,4 @@
+import BrowserProof from "@/app/lib/browserProof";
 /* --------------------------------------------------------------------------
    app/[locale]/layout.tsx
    – Locale root layout WITH <html>/<body> (no app/layout.tsx).
@@ -78,7 +79,8 @@ export default async function LocaleLayout({
           suppressHydrationWarning
         >
           <GlobalProvider>
-            <NextIntlClientProvider messages={messages} locale={locale}>
+            <BrowserProof />
+        <NextIntlClientProvider messages={messages} locale={locale}>
               <SessionHeartbeat />
 
               {/* Sidebar */}

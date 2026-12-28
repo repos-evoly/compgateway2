@@ -1,3 +1,4 @@
+import { bindingId, browserProof, boundFetch, proofError, type Proof } from "@/app/api/_lib/browserProof";
 import { cookies } from "next/headers";
 import { NextRequest, NextResponse } from "next/server";
 import { setCanonicalAuthCookies } from "@/app/api/_lib/authCookies";
@@ -13,6 +14,7 @@ type ProxyOptions = {
   headers?: HeadersInit;
   body?: ArrayBuffer;
   forwardRequestHeaders?: boolean;
+  service?: "devices";
 };
 
 type RefreshFlight = {
@@ -87,20 +89,28 @@ const getRefreshUrl = (): string => `${getAuthApiRoot()}/refresh-token`;
 export const buildBaseApiUrl = (path: string): URL => {
   const base = getBaseApiRoot();
   const normalized = path.replace(/^\//, "");
-  return new URL(normalized, `${base}/`);
+  const root = new URL(base + "/");
+  const target = new URL(normalized, root);
+  if (target.origin !== root.origin || !target.pathname.startsWith(root.pathname) ||
+      target.username || target.password || /[\\?#]|%(?:2f|5c|25|2e)/i.test(normalized)) {
+    throw new Error("Invalid API path");
+  }
+  return target;
 };
 
 const fetchRefreshTokens = async (
   accessToken: string,
-  refreshToken: string
+  refreshToken: string,
+  proof: Proof
 ): Promise<TokenPair | null> => {
-  const res = await fetch(getRefreshUrl(), {
+  const res = await boundFetch(proof, "auth", getRefreshUrl(), {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
       Authorization: `Bearer ${accessToken}`,
     },
     body: JSON.stringify({ refreshToken }),
+    redirect: "error",
     cache: "no-store",
   });
 
@@ -126,26 +136,28 @@ const fetchRefreshTokens = async (
   return data as TokenPair;
 };
 
-const fetchRefreshTokensSingleFlight = (
+export const fetchRefreshTokensSingleFlight = (
   accessToken: string,
-  refreshToken: string
+  refreshToken: string,
+  proof: Proof
 ): Promise<TokenPair | null> => {
   const now = Date.now();
-  const existing = refreshFlights.get(refreshToken);
+  const flightKey = bindingId(JSON.stringify([proof.key, accessToken, refreshToken]));
+  const existing = refreshFlights.get(flightKey);
   if (existing && existing.expiresAt > now) {
     return existing.promise;
   }
 
-  const promise = fetchRefreshTokens(accessToken, refreshToken);
+  const promise = fetchRefreshTokens(accessToken, refreshToken, proof);
   const flight: RefreshFlight = {
     promise,
     expiresAt: now + REFRESH_FLIGHT_TTL_MS,
   };
-  refreshFlights.set(refreshToken, flight);
+  refreshFlights.set(flightKey, flight);
 
   const cleanup = setTimeout(() => {
-    if (refreshFlights.get(refreshToken) === flight) {
-      refreshFlights.delete(refreshToken);
+    if (refreshFlights.get(flightKey) === flight) {
+      refreshFlights.delete(flightKey);
     }
   }, REFRESH_FLIGHT_TTL_MS);
   cleanup.unref?.();
@@ -172,6 +184,8 @@ export const proxyUpstream = async (
     };
   }
 
+  const proof = await browserProof(req, accessToken);
+  if (!proof) return { upstream: proofError() };
   const method = options.method ?? req.method;
 
   let bodyBuffer: ArrayBuffer | undefined = options.body;
@@ -201,6 +215,7 @@ export const proxyUpstream = async (
       req.headers.forEach((value, key) => {
         const lower = key.toLowerCase();
         if (
+          !["accept", "accept-language", "content-type", "if-match", "idempotency-key", "range"].includes(lower) ||
           hopByHopHeaders.has(lower) ||
           lower === "cookie" ||
           lower === "authorization" ||
@@ -232,7 +247,7 @@ export const proxyUpstream = async (
   };
 
   const attempt = (bearer: string) =>
-    fetch(target.toString(), {
+    boundFetch(proof, options.service ?? "gate", target, {
       method,
       headers: buildHeaders(bearer),
       body:
@@ -246,7 +261,7 @@ export const proxyUpstream = async (
   let upstream = await attempt(accessToken);
 
   if ((await shouldRefresh(upstream)) && refreshToken) {
-    const refreshed = await fetchRefreshTokensSingleFlight(accessToken, refreshToken);
+    const refreshed = await fetchRefreshTokensSingleFlight(accessToken, refreshToken, proof);
     if (refreshed) {
       accessToken = refreshed.accessToken;
       upstream = await attempt(accessToken);
@@ -267,7 +282,7 @@ export const nextResponseFrom = (
 
   upstream.headers.forEach((value, key) => {
     const lower = key.toLowerCase();
-    if (lower === "content-length" || lower === "transfer-encoding" || lower === "connection") {
+    if (lower === "set-cookie" || lower === "location" || lower === "content-length" || lower === "transfer-encoding" || lower === "connection") {
       return;
     }
     res.headers.set(key, value);

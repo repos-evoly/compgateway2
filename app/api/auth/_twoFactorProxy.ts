@@ -1,3 +1,4 @@
+import { browserProof, boundFetch, proofError } from "@/app/api/_lib/browserProof";
 import { NextRequest, NextResponse } from "next/server";
 import { AUTH_API_BASE } from "./_base";
 import {
@@ -9,11 +10,13 @@ export async function handleTwoFactorVerification(
   req: NextRequest,
   endpoint: "verify-2fa" | "verify-initial-2fa"
 ): Promise<NextResponse> {
+  const browser = await browserProof(req);
+  if (!browser) return proofError();
   const headers = authForwardingHeaders(req);
   const proof = req.cookies.get(companyProofCookie)?.value;
   if (proof) headers.set(companyProofHeader, proof);
 
-  const upstream = await fetch(`${AUTH_API_BASE}/company/${endpoint}`, {
+  const upstream = await boundFetch(browser, "auth", `${AUTH_API_BASE}/company/${endpoint}`, {
     method: "POST",
     redirect: "error",
     headers,

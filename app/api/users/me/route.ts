@@ -1,3 +1,4 @@
+import { browserProof, boundFetch, proofError } from "@/app/api/_lib/browserProof";
 // app/api/users/me/route.ts
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
@@ -7,7 +8,7 @@ if (!BASE_API) {
   throw new Error("NEXT_PUBLIC_BASE_API is not defined");
 }
 
-export async function GET() {
+export async function GET(req: Request) {
   // NOTE: in some Next/TS combos cookies() is typed async — await it to satisfy TS
   const cookieStore = await cookies();
   const token = cookieStore.get("accessToken")?.value;
@@ -21,7 +22,9 @@ export async function GET() {
     return NextResponse.json({ error: "Bad token" }, { status: 400 });
   }
 
-  const upstream = await fetch(`${BASE_API}/users/by-auth/${userId}`, {
+  const proof = await browserProof(req, token);
+  if (!proof) return proofError();
+  const upstream = await boundFetch(proof, "gate", `${BASE_API}/users/by-auth/${userId}`, {
     method: "GET",
     headers: {
       Authorization: `Bearer ${token}`,

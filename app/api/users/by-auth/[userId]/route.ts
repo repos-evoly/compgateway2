@@ -1,3 +1,4 @@
+import { browserProof, boundFetch, proofError } from "@/app/api/_lib/browserProof";
 // app/api/users/by-auth/[userId]/route.ts
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
@@ -27,7 +28,9 @@ export async function GET(req: Request) {
     return NextResponse.json({ error: "Missing userId in path" }, { status: 400 });
   }
 
-  const upstream = await fetch(`${BASE_API}/users/by-auth/${userId}`, {
+  const proof = await browserProof(req, token);
+  if (!proof) return proofError();
+  const upstream = await boundFetch(proof, "gate", `${BASE_API}/users/by-auth/${userId}`, {
     method: "GET",
     headers: {
       Authorization: `Bearer ${token}`,

@@ -1,3 +1,4 @@
+import { browserProof, boundFetch, proofError } from "@/app/api/_lib/browserProof";
 import { NextRequest, NextResponse } from "next/server";
 import { clearAuthCookies, clearCookieAtAllAuthPaths } from "@/app/api/_lib/authCookies";
 import { companyProfileCookies } from "@/app/helpers/authentication/companyAccess";
@@ -19,7 +20,9 @@ export async function POST(req: NextRequest) {
 
   try {
     const accessToken = decodeURIComponent(accessCookie.slice("accessToken=".length));
-    const upstream = await fetch(`${AUTH_API_BASE}/logout`, {
+    const browser = await browserProof(req, accessToken);
+    if (!browser) return proofError();
+    const upstream = await boundFetch(browser, "auth", `${AUTH_API_BASE}/logout`, {
       method: "POST",
       headers: { Authorization: `Bearer ${accessToken}` },
       cache: "no-store",
@@ -36,6 +39,7 @@ export async function POST(req: NextRequest) {
 
   const result = NextResponse.json({ success: true }, { headers: { "Cache-Control": "no-store" } });
   result.cookies.set(recoveryProofCookie, "", { ...recoveryCookieConfig, maxAge: 0 });
+  clearCookieAtAllAuthPaths(result, "cgBinding");
   clearCompanySignInCookies(result);
   clearAuthCookies(result);
   for (const name of ["acceessToken", ...companyProfileCookies]) clearCookieAtAllAuthPaths(result, name);

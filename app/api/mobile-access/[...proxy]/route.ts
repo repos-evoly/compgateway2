@@ -59,6 +59,7 @@ const forward = async (request: NextRequest, context: RouteContext) => {
     const { upstream, refreshed } = await proxyUpstream(request, target, {
       headers: { "X-Correlation-ID": correlationId },
       forwardRequestHeaders: false,
+      service: "devices",
     });
 
     return nextResponseFrom(upstream, refreshed);

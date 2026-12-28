@@ -54,7 +54,9 @@ export function applySignInCookies(response: NextResponse, data: CompanyAuthResp
   if (data.deviceId) response.cookies.set("authDeviceId", data.deviceId, deviceCookieConfig);
   if (data.companyAccess) {
     const value = data.companyAccess.status === "approved" ? data.sessionId : data.completionToken;
-    response.cookies.set("cgBinding", value ? bindingId(value) : "", {
+    const marker = value ? bindingId(value) : "";
+    if (marker) response.headers.set("X-CG-Binding", marker);
+    response.cookies.set("cgBinding", marker, {
       ...deviceCookieConfig, httpOnly: false, maxAge: value ? (data.sessionId ? 10800 : 1200) : 0,
     });
   }

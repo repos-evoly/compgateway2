@@ -46,6 +46,18 @@ export async function signRequest(request: Request, pair: Identity, binding: str
   return [time, nonce, encode(await crypto.subtle.exportKey("spki", pair.publicKey)), encode(signature)].join(".");
 }
 
+// The WAF can hide server-set cookies from JavaScript. Cache only the public
+// session digest, shared by tabs like the underlying HttpOnly session cookies.
+const markerKey = "cgBinding:" + APP_BASE_PATH;
+
+function currentBinding(): string {
+  try {
+    const stored = localStorage.getItem(markerKey);
+    if (stored && /^[a-f0-9]{64}$/.test(stored)) return stored;
+  } catch { /* Fall back to the readable marker on direct connections. */ }
+  return document.cookie.match(/(?:^|;\s*)cgBinding=([a-f0-9]{64})(?:;|$)/)?.[1] ?? "";
+}
+
 function install() {
   const original = window.fetch.bind(window);
   window.fetch = async (input, init) => {
@@ -53,7 +65,7 @@ function install() {
     if (url.origin !== location.origin || !url.pathname.startsWith(APP_BASE_PATH + "/api/")) return original(input, init);
     const path = url.pathname.slice(APP_BASE_PATH.length);
     const signIn = /^\/api\/auth\/(login|verify-2fa|verify-initial-2fa)\/?$/.test(path);
-    const binding = signIn ? "" : document.cookie.match(/(?:^|;\s*)cgBinding=([a-f0-9]{64})(?:;|$)/)?.[1] ?? "";
+    const binding = signIn ? "" : currentBinding();
     if (!signIn && !binding) return original(input, init);
     const request = new Request(input, init);
     try {
@@ -64,7 +76,18 @@ function install() {
       return Response.json({ success: false, code: "BROWSER_PROOF_UNAVAILABLE", status: 403,
         message: "Browser verification requires HTTPS and enabled browser storage." }, { status: 403 });
     }
-    return original(request, { redirect: "error", cache: "no-store" });
+    const response = await original(request, { redirect: "error", cache: "no-store" });
+    if (response.ok && (signIn || /^\/api\/auth\/logout\/?$/.test(path))) {
+      try {
+        const marker = response.headers.get("X-CG-Binding");
+        if (signIn && marker && /^[a-f0-9]{64}$/.test(marker)) {
+          localStorage.setItem(markerKey, marker);
+        } else if (!signIn && localStorage.getItem(markerKey) === binding) {
+          localStorage.removeItem(markerKey);
+        }
+      } catch { /* Cookie fallback remains available. */ }
+    }
+    return response;
   };
 }
 

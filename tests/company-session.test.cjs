@@ -8,7 +8,7 @@ const vm = require('node:vm');
 const ts = require('typescript');
 const { NextRequest } = require('next/server');
 
-function loadSource(entry, fetch, basePath = '/Companygw', relaySecret = testSecret) {
+function loadSource(entry, fetch, basePath = '/Companygw', relaySecret = testSecret, globals = {}) {
   const cached = new Map();
   const importFile = (file) => {
     if (cached.has(file)) return cached.get(file);
@@ -18,7 +18,7 @@ function loadSource(entry, fetch, basePath = '/Companygw', relaySecret = testSec
       compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
     });
     vm.runInNewContext(source.outputText, {
-      exports, fetch, Headers, AbortSignal, URL, Buffer, crypto, btoa, TextEncoder, Request, Response, Uint8Array, ArrayBuffer,
+      ...globals, exports, fetch, Headers, AbortSignal, URL, Buffer, crypto, btoa, TextEncoder, Request, Response, Uint8Array, ArrayBuffer,
       process: { env: {
         CG_WEB_PROOF_KEY: relaySecret,
         NEXT_PUBLIC_AUTH_API: 'https://auth.example.test/api/auth',
@@ -255,4 +255,53 @@ test('approved verification cookies let the original browser send its first hear
     return Response.json({success:true});
   });
   assert.equal((await heartbeat.POST(incoming)).status,200);
+});
+
+test('WAF-wrapped cookies allow signing after navigation while the server checks the token binding', async () => {
+  const pair = await browser;
+  const token = await session(pair);
+  const storage = new Map();
+  const location = new URL('https://gateway.example.test/auth/login');
+  const globals = {
+    location, document: {cookie:'BNES_cgBinding=opaque'},
+    localStorage: {
+      getItem: key => storage.get(key), setItem: (key, value) => storage.set(key, value),
+      removeItem: key => storage.delete(key),
+    },
+    indexedDB: {open() {
+      const open = {result: {
+        close() {},
+        transaction: () => ({objectStore: () => ({get() {
+          const read = {result:pair};
+          queueMicrotask(() => read.onsuccess());
+          return read;
+        }})}),
+      }};
+      queueMicrotask(() => open.onsuccess());
+      return open;
+    }},
+  };
+  const { applySignInCookies } = loadSource('app/api/auth/_companySignIn.ts', undefined, '');
+  const { browserProof } = loadSource('app/api/_lib/browserProof.ts', undefined, '');
+  function page(fetch) {
+    const window = {isSecureContext:true, fetch};
+    loadSource('app/lib/browserProof.ts', fetch, '', testSecret, {...globals,window});
+    return window;
+  }
+  const login = page(async () => {
+    const response = require('next/server').NextResponse.json({});
+    applySignInCookies(response, {companyAccess:{status:'approved'},sessionId:'session',
+      accessToken:token,refreshToken:'private'}, false);
+    return response;
+  });
+  await login.fetch(location.origin+'/api/auth/verify-2fa',{method:'POST'});
+  assert.deepEqual([...storage.values()],[hash('session')]);
+  const dashboard = page(async req => {
+    assert.ok(await browserProof(req,token));
+    return Response.json({success:true});
+  });
+  await dashboard.fetch(location.origin+'/api/auth/session/heartbeat',{method:'POST'});
+  await dashboard.fetch(location.origin+'/api/dashboard');
+  await dashboard.fetch(location.origin+'/api/auth/logout',{method:'POST'});
+  assert.equal(storage.size,0);
 });

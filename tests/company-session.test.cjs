@@ -305,3 +305,26 @@ test('WAF-wrapped cookies allow signing after navigation while the server checks
   await dashboard.fetch(location.origin+'/api/auth/logout',{method:'POST'});
   assert.equal(storage.size,0);
 });
+
+test('browser and gateway signatures include the single-use payment grant', async () => {
+  const pair = await browser;
+  const token = await session(pair);
+  const path = 'https://gateway.example.test/api/transfers/17/post';
+  const headers = new Headers({Cookie: 'cgBinding=' + hash('session'), 'X-Transaction-Authorization': 'A'.repeat(64)});
+  const make = () => new Request(path, { method: 'POST', headers });
+  headers.set('X-CG-Browser', await signer.signRequest(make(), pair, hash('session')));
+  const signatures = [];
+  const relay = loadSource('app/api/_lib/browserProof.ts', (_, init) => {
+    signatures.push(init.headers.get('X-CG-Relay'));
+    return new Response();
+  }, '');
+  const proof = await relay.browserProof(make(), token);
+  assert.ok(proof);
+  await relay.boundFetch(proof, 'gate', path, { method: 'POST', headers });
+  headers.set('X-Transaction-Authorization', 'B'.repeat(64));
+  assert.equal(await relay.browserProof(make(), token), null);
+  await relay.boundFetch(proof, 'gate', path, { method: 'POST', headers });
+  assert.notEqual(signatures[0], signatures[1]);
+  headers.delete('X-Transaction-Authorization');
+  assert.equal(await relay.browserProof(make(), token), null);
+});

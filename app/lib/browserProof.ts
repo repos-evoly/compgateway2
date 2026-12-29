@@ -41,7 +41,8 @@ export async function signRequest(request: Request, pair: Identity, binding: str
   const nonce = crypto.randomUUID().replace(/-/g, "");
   const digest = encode(await crypto.subtle.digest("SHA-256", await request.clone().arrayBuffer()));
   const message = ["cg1", time, nonce, binding, request.method, url.pathname + url.search,
-    request.headers.get("content-type") ?? "", digest].join("\n");
+    request.headers.get("content-type") ?? "", digest,
+    ...(request.headers.has("X-Transaction-Authorization") ? [request.headers.get("X-Transaction-Authorization")] : [])].join("\n");
   const signature = await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, pair.privateKey, new TextEncoder().encode(message));
   return [time, nonce, encode(await crypto.subtle.exportKey("spki", pair.publicKey)), encode(signature)].join(".");
 }

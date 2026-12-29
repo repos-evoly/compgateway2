@@ -24,7 +24,7 @@ import {
   refreshOnePayTransferStatus,
 } from "./services";
 import type { OnePayTransfer } from "./types";
-import { useOnePayTransferFeedback } from "./useOnePayTransferFeedback";
+import { useTransferFeedback } from "../external/useTransferFeedback";
 
 const PAGE_SIZE = 10;
 
@@ -49,7 +49,7 @@ export default function OnePayTransfersPage() {
   const [approvalTarget, setApprovalTarget] =
     useState<OnePayTransfer | null>(null);
   const { notice, setNotice, closeNotice, downloadingIds, downloadReceipt, showActionResult } =
-    useOnePayTransferFeedback();
+    useTransferFeedback("onepay");
 
   useEffect(() => {
     setCanCreate(canCreateOnePayTransfer());

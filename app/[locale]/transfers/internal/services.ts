@@ -1,5 +1,6 @@
 "use client";
 
+import { transactionFetch } from "@/app/lib/transaction";
 import { appPath } from "@/app/utils/appPath";
 import { handleApiResponse } from "@/app/helpers/apiResponse";
 import type {
@@ -93,7 +94,7 @@ export async function getTransferById(
 // Confirm (post) an existing transfer
 // Post directly to external API with Bearer token from cookies
 export async function postTransfer(id: number): Promise<{ success: boolean; message?: string }> {
-  const res = await fetch(
+  const res = await transactionFetch("internal", id, {},
     buildUrl(`transfers/${id}/post`),
     withCredentials({ method: "POST" })
   );

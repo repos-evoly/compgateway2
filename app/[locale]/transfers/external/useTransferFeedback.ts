@@ -1,7 +1,11 @@
 import { useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 
-import type { OnePayTransfer } from "./types";
+import type { OnePayTransfer } from "../onepay/types";
+import type { LyPayTransfer } from "../lypay/types";
+
+export type Provider = "onepay" | "lypay";
+export type ExternalTransfer = OnePayTransfer | LyPayTransfer;
 
 const EMPTY_NOTICE = {
   isOpen: false,
@@ -10,21 +14,22 @@ const EMPTY_NOTICE = {
   message: "",
 };
 
-export function useOnePayTransferFeedback() {
-  const t = useTranslations("onePayTransfer");
-  const statusT = useTranslations("onePayTransfer.statuses");
+export function useTransferFeedback(provider: Provider) {
+  const namespace = provider === "onepay" ? "onePayTransfer" : "lyPayTransfer";
+  const t = useTranslations(namespace);
+  const statusT = useTranslations(`${namespace}.statuses`);
   const [notice, setNotice] = useState(EMPTY_NOTICE);
   const pendingDownloads = useRef(new Set<number>());
   const [downloadingIds, setDownloadingIds] = useState<ReadonlySet<number>>(new Set());
 
-  const downloadReceipt = async (transfer: OnePayTransfer) => {
+  const downloadReceipt = async (transfer: ExternalTransfer) => {
     if (transfer.status !== "completed" || pendingDownloads.current.has(transfer.id)) return;
 
     pendingDownloads.current.add(transfer.id);
     setDownloadingIds(new Set(pendingDownloads.current));
     try {
-      const { saveOnePayReceiptPdf } = await import("./receiptPdf");
-      await saveOnePayReceiptPdf(transfer);
+      const { saveReceiptPdf } = await import("./receiptPdf");
+      await saveReceiptPdf(provider, transfer);
     } catch {
       setNotice({
         isOpen: true,
@@ -38,7 +43,7 @@ export function useOnePayTransferFeedback() {
     }
   };
 
-  const showActionResult = (updated: OnePayTransfer) => {
+  const showActionResult = (updated: ExternalTransfer) => {
     const isSuccess = updated.status !== "failed" && updated.status !== "unknown";
     setNotice({
       isOpen: true,

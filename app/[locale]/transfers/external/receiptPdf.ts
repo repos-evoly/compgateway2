@@ -3,8 +3,9 @@ import { jsPDF } from "jspdf";
 import { loadTransferPdfBranding } from "@/app/lib/generateTransferPdf";
 import { amountToArabicWords } from "@/app/lib/numberToArabicWords";
 
-import { formatOnePayAmount } from "./formatters";
-import type { OnePayTransfer } from "./types";
+import { formatOnePayAmount } from "../onepay/formatters";
+import { formatLyPayAmount } from "../lypay/formatters";
+import type { ExternalTransfer, Provider } from "./useTransferFeedback";
 
 const GREEN = "#137843";
 const YELLOW = "#fdd835";
@@ -37,14 +38,17 @@ type TextStyle = {
   align?: "left" | "center" | "right";
 };
 
-export async function saveOnePayReceiptPdf(transfer: OnePayTransfer) {
+export async function saveReceiptPdf(provider: Provider, transfer: ExternalTransfer) {
+  const name = provider === "onepay" ? "OnePay" : "LY Pay";
+  const arabicName = provider === "onepay" ? "ون باي" : "إل واي باي";
+  const formatAmount = provider === "onepay" ? formatOnePayAmount : formatLyPayAmount;
   if (transfer.status !== "completed") {
-    throw new Error("Only completed OnePay transfers have a receipt.");
+    throw new Error("Only completed transfers have a receipt.");
   }
 
   const { logo, footer } = await loadTransferPdfBranding();
   const doc = new jsPDF({ putOnlyUsedFonts: true, compress: true });
-  doc.setProperties({ title: "OnePay Transfer Receipt" });
+  doc.setProperties({ title: `${name} Transfer Receipt` });
   const pageWidth = doc.internal.pageSize.getWidth();
   const pageHeight = doc.internal.pageSize.getHeight();
   const width = pageWidth - 2 * MARGIN;
@@ -109,7 +113,7 @@ export async function saveOnePayReceiptPdf(transfer: OnePayTransfer) {
     if (y + height <= pageHeight - 36) return;
     doc.addPage();
     drawBranding();
-    text("OnePay Transfer Receipt", MARGIN, 31, { bold: true, color: GREEN });
+    text(`${name} Transfer Receipt`, MARGIN, 31, { bold: true, color: GREEN });
     text(transfer.referenceNo, right, 31, { align: "right", size: 8.5 });
     y = 36;
   };
@@ -140,13 +144,13 @@ export async function saveOnePayReceiptPdf(transfer: OnePayTransfer) {
   const reference = block(transfer.referenceNo, referenceWidth - 8, { bold: true, size: 12, align: "center" });
   const titleHeight = Math.max(18, 12 + reference.height);
   box(MARGIN, y, titleWidth, titleHeight, GREEN, GREEN);
-  text("OnePay Transfer Receipt", MARGIN + titleWidth / 2, y + 8,
+  text(`${name} Transfer Receipt`, MARGIN + titleWidth / 2, y + 8,
     { size: 15, bold: true, color: WHITE, align: "center" });
-  text("إيصال تحويل ون باي", MARGIN + titleWidth / 2, y + 14,
+  text(`إيصال تحويل ${arabicName}`, MARGIN + titleWidth / 2, y + 14,
     { size: 13, color: WHITE, align: "center" });
   box(referenceX, y, referenceWidth, titleHeight);
-  text("OnePay reference", referenceX + 4, y + 6, { size: 9, color: MUTED });
-  text("الرقم المرجعي لون باي", right - 4, y + 6, { size: 11, color: MUTED, align: "right" });
+  text(`${name} reference`, referenceX + 4, y + 6, { size: 9, color: MUTED });
+  text(`الرقم المرجعي ل${arabicName}`, right - 4, y + 6, { size: 11, color: MUTED, align: "right" });
   reference.draw(referenceX + referenceWidth / 2, y + 13);
   y += titleHeight + 5;
 
@@ -201,7 +205,7 @@ export async function saveOnePayReceiptPdf(transfer: OnePayTransfer) {
   box(MARGIN, y, width, amountHeight, YELLOW, "#cab039");
   text("Transfer amount", MARGIN + 4, y + 8, { bold: true });
   text("مبلغ التحويل", right - 4, y + 8, { size: 12, align: "right" });
-  text(`${formatOnePayAmount(transfer.amount, "en-GB")} ${transfer.currency}`, center, y + 9,
+  text(`${formatAmount(transfer.amount, "en-GB")} ${transfer.currency}`, center, y + 9,
     { size: 17, bold: true, align: "center" });
   if (amountInWords) text(amountInWords, center, y + 15, { size: 11, align: "center" });
   y += amountHeight + 6;
@@ -222,5 +226,5 @@ export async function saveOnePayReceiptPdf(transfer: OnePayTransfer) {
   }
 
   const filenameReference = transfer.referenceNo.replace(/[^A-Za-z0-9_-]/g, "-") || transfer.id;
-  doc.save(`onepay_receipt_${filenameReference}.pdf`);
+  doc.save(`${provider}_receipt_${filenameReference}.pdf`);
 }

@@ -211,6 +211,11 @@ export const proxyUpstream = async (
   const buildHeaders = (bearer: string): Headers => {
     const headers = new Headers(options.headers);
 
+    const grant = req.headers.get("X-Transaction-Authorization");
+    if (grant && /^[A-F0-9]{64}$/.test(grant) && req.method === "POST" &&
+        /\/(?:post|repost|approve|entries\/add)$/.test(target.pathname)) {
+      headers.set("X-Transaction-Authorization", grant);
+    }
     if (options.forwardRequestHeaders !== false) {
       req.headers.forEach((value, key) => {
         const lower = key.toLowerCase();

@@ -35,7 +35,8 @@ export async function browserProof(req: Request, token?: string, completion = fa
     const publicPath = url.pathname.startsWith("/api/") ? APP_BASE_PATH + url.pathname : url.pathname;
     const body = new Uint8Array(await req.clone().arrayBuffer());
     const message = ["cg1", time, nonce, binding, req.method, publicPath + url.search,
-      req.headers.get("content-type") ?? "", digest(body)].join("\n");
+      req.headers.get("content-type") ?? "", digest(body),
+    ...(req.headers.has("X-Transaction-Authorization") ? [req.headers.get("X-Transaction-Authorization")] : [])].join("\n");
     if (!verify("sha256", Buffer.from(message), { key, dsaEncoding: "ieee-p1363" }, Buffer.from(signature, "base64url"))) return null;
     return { time, nonce, key: bindingId(spki) };
   } catch { return null; }
@@ -55,7 +56,8 @@ export async function boundFetch(proof: Proof, service: "gate" | "auth" | "devic
   if (body != null && typeof body !== "string" && !(body instanceof ArrayBuffer)) throw new Error("Unsupported request body");
   const data = typeof body === "string" ? body : new Uint8Array(body ?? new ArrayBuffer(0));
   const message = ["cg1", service, proof.time, proof.nonce, proof.key, init.method ?? "GET",
-    url.pathname.slice(index) + url.search, headers.get("content-type") ?? "", digest(token), digest(data)].join("\n");
+    url.pathname.slice(index) + url.search, headers.get("content-type") ?? "", digest(token), digest(data),
+    ...(headers.has("X-Transaction-Authorization") ? [headers.get("X-Transaction-Authorization")] : [])].join("\n");
   const mac = createHmac("sha256", Buffer.from(secret, "hex")).update(message).digest("base64url");
   headers.set("X-CG-Relay", [proof.time, proof.nonce, proof.key, mac].join("."));
   return fetch(target, { ...init, headers, cache: "no-store", redirect: "error" });

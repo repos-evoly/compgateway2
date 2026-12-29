@@ -24,31 +24,17 @@ import {
   refreshLyPayTransferStatus,
 } from "./services";
 import type { LyPayTransfer } from "./types";
+import { useTransferFeedback } from "../external/useTransferFeedback";
 
 const PAGE_SIZE = 10;
-
-type NoticeState = {
-  isOpen: boolean;
-  isSuccess: boolean;
-  title: string;
-  message: string;
-};
 
 type ActiveAction = {
   transferId: number;
   name: Exclude<LyPayActionName, null>;
 } | null;
 
-const EMPTY_NOTICE: NoticeState = {
-  isOpen: false,
-  isSuccess: false,
-  title: "",
-  message: "",
-};
-
 export default function LyPayTransfersPage() {
   const t = useTranslations("lyPayTransfer");
-  const statusT = useTranslations("lyPayTransfer.statuses");
   const locale = useLocale();
   const router = useRouter();
 
@@ -62,7 +48,8 @@ export default function LyPayTransfersPage() {
   const [activeAction, setActiveAction] = useState<ActiveAction>(null);
   const [approvalTarget, setApprovalTarget] =
     useState<LyPayTransfer | null>(null);
-  const [notice, setNotice] = useState<NoticeState>(EMPTY_NOTICE);
+  const { notice, setNotice, closeNotice, downloadingIds, downloadReceipt, showActionResult } =
+    useTransferFeedback("lypay");
 
   useEffect(() => {
     setCanCreate(canCreateLyPayTransfer());
@@ -89,7 +76,7 @@ export default function LyPayTransfersPage() {
     } finally {
       setLoading(false);
     }
-  }, [currentPage, searchTerm, t]);
+  }, [currentPage, searchTerm, setNotice, t]);
 
   useEffect(() => {
     void fetchTransfers();
@@ -101,21 +88,6 @@ export default function LyPayTransfersPage() {
         transfer.id === updated.id ? updated : transfer
       )
     );
-  };
-
-  const showActionResult = (updated: LyPayTransfer) => {
-    const isSuccessfulResult =
-      updated.status !== "failed" && updated.status !== "unknown";
-    setNotice({
-      isOpen: true,
-      isSuccess: isSuccessfulResult,
-      title: isSuccessfulResult
-        ? t("messages.actionSuccessTitle")
-        : t("messages.actionAttentionTitle"),
-      message: t("messages.currentStatus", {
-        status: statusT(updated.status),
-      }),
-    });
   };
 
   const approveTransfer = async () => {
@@ -195,11 +167,13 @@ export default function LyPayTransfersPage() {
             loadingAction={
               activeAction?.transferId === row.id ? activeAction.name : null
             }
+            isDownloadingReceipt={downloadingIds.has(row.id)}
             onView={() =>
               router.push(`/${locale}/transfers/lypay/${row.id}`)
             }
             onApprove={() => setApprovalTarget(row)}
             onRefresh={() => void refreshTransfer(row)}
+            onDownloadReceipt={() => void downloadReceipt(row)}
           />
         ),
       },
@@ -246,8 +220,8 @@ export default function LyPayTransfersPage() {
         isSuccess={notice.isSuccess}
         title={notice.title}
         message={notice.message}
-        onClose={() => setNotice(EMPTY_NOTICE)}
-        onConfirm={() => setNotice(EMPTY_NOTICE)}
+        onClose={closeNotice}
+        onConfirm={closeNotice}
         okLabel={t("common.ok")}
         confirmLabel={t("common.confirm")}
         closeAriaLabel={t("common.close")}

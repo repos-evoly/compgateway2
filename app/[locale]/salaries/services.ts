@@ -1,5 +1,6 @@
 "use client";
 
+import { transactionFetch } from "@/app/lib/transaction";
 import { appPath } from "@/app/utils/appPath";
 import { handleApiResponse } from "@/app/helpers/apiResponse";
 import type {
@@ -150,7 +151,7 @@ export async function editSalaryCycle(
 export async function postSalaryCycleById(
   cycleId: number
 ): Promise<PostSalaryCycleResponse> {
-  const response = await fetch(
+  const response = await transactionFetch("salary", cycleId, {},
     buildUrl(`employees/salarycycles/${cycleId}/post`),
     jsonRequest("POST", {})
   );
@@ -185,7 +186,7 @@ export async function updateSalaryCycle(
   cycleId: number,
   employeeIds: number[]
 ): Promise<{ success: boolean; message: string }> {
-  const response = await fetch(
+  const response = await transactionFetch("repost", cycleId, { employeeIds },
     buildUrl(`employees/salarycycles/${cycleId}/repost`),
     jsonRequest("POST", { employeeIds })
   );

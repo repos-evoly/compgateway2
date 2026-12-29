@@ -2,7 +2,7 @@
 
 import type { MouseEvent } from "react";
 import { useTranslations } from "next-intl";
-import { FiCheckCircle, FiEye, FiLoader, FiRefreshCw } from "react-icons/fi";
+import { FiCheckCircle, FiDownload, FiEye, FiLoader, FiRefreshCw } from "react-icons/fi";
 import type { LyPayTransfer } from "../types";
 
 export type LyPayActionName = "approve" | "refresh" | null;
@@ -11,11 +11,13 @@ type LyPayRowActionsProps = {
   transfer: LyPayTransfer;
   canApprove: boolean;
   loadingAction?: LyPayActionName;
+  isDownloadingReceipt?: boolean;
   showView?: boolean;
   variant?: "icon" | "header";
   onView: () => void;
   onApprove: () => void;
   onRefresh: () => void;
+  onDownloadReceipt: () => void;
 };
 
 type ActionButtonProps = {
@@ -68,11 +70,13 @@ export default function LyPayRowActions({
   transfer,
   canApprove,
   loadingAction = null,
+  isDownloadingReceipt = false,
   showView = true,
   variant = "icon",
   onView,
   onApprove,
   onRefresh,
+  onDownloadReceipt,
 }: LyPayRowActionsProps) {
   const t = useTranslations("lyPayTransfer.actions");
   const busy = loadingAction !== null;
@@ -127,6 +131,22 @@ export default function LyPayRowActions({
           icon={<FiRefreshCw size={18} />}
           variant={variant}
           onClick={onRefresh}
+        />
+      )}
+
+      {transfer.status === "completed" && (
+        <ActionButton
+          label={t("downloadReceipt")}
+          disabled={busy || isDownloadingReceipt}
+          loading={isDownloadingReceipt}
+          colorClass={
+            variant === "header"
+              ? "bg-white text-info-dark hover:bg-warning-light"
+              : "text-slate-700 hover:bg-slate-100"
+          }
+          icon={<FiDownload size={17} />}
+          variant={variant}
+          onClick={onDownloadReceipt}
         />
       )}
     </div>

@@ -22,7 +22,7 @@ import {
   refreshOnePayTransferStatus,
 } from "../services";
 import type { OnePayTransfer } from "../types";
-import { useOnePayTransferFeedback } from "../useOnePayTransferFeedback";
+import { useTransferFeedback } from "../../external/useTransferFeedback";
 
 type DetailItemProps = {
   label: string;
@@ -58,7 +58,7 @@ export default function OnePayTransferDetailsPage() {
     useState<Exclude<OnePayActionName, null> | null>(null);
   const [approvalOpen, setApprovalOpen] = useState(false);
   const { notice, setNotice, closeNotice, downloadingIds, downloadReceipt, showActionResult } =
-    useOnePayTransferFeedback();
+    useTransferFeedback("onepay");
 
   useEffect(() => {
     setCanApprove(canApproveOnePayTransfer());

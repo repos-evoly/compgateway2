@@ -12,6 +12,7 @@ import localFont from "next/font/local";
 import MainHeader from "@/app/components/mainHeader/MainHeader";
 import SideBar2 from "@/app/components/SideBar/SideBar2";
 import { GlobalProvider } from "@/app/context/GlobalContext";
+import TransactionAuthenticator from "@/app/components/auth/TransactionAuthenticator";
 import SessionHeartbeat from "@/app/components/auth/SessionHeartbeat";
 
 import logoUrl from "@/public/Companygw/images/logo-trans.png";
@@ -82,6 +83,7 @@ export default async function LocaleLayout({
             <BrowserProof />
         <NextIntlClientProvider messages={messages} locale={locale}>
               <SessionHeartbeat />
+              <TransactionAuthenticator />
 
               {/* Sidebar */}
               <SideBar2 />

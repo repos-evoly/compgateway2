@@ -1642,6 +1642,7 @@
       "unknown": "Unknown"
     },
     "actions": {
+      "downloadReceipt": "Download receipt",
       "view": "View",
       "approveAndExecute": "Approve and Execute",
       "refreshStatus": "Refresh Status",
@@ -1717,6 +1718,8 @@
       "currentStatus": "The transfer status is now {status}."
     },
     "errors": {
+      "receiptTitle": "Receipt download failed",
+      "receiptMessage": "The transfer is complete. Select Download receipt to try downloading the PDF again.",
       "unknown": "An unexpected error occurred.",
       "loadOptionsTitle": "Unable to Load Form Data",
       "validationTitle": "LY Pay Validation Failed",

@@ -142,15 +142,14 @@ export const sidebarItems = [
         permissions: ["CompanyCanTransfer"],
         enabledTransactionCategories: ["Transfers"],
       },
-      // LYPay remains accessible by URL.
-      // {
-      //   id: 40,
-      //   label: "transfer.lyPay",
-      //   path: "/transfers/lypay",
-      //   icon: FaExchangeAlt,
-      //   permissions: ["CompanyCanTransfer"],
-      //   enabledTransactionCategories: ["Transfers"],
-      // },
+      {
+        id: 40,
+        label: "transfer.lyPay",
+        path: "/transfers/lypay",
+        icon: FaExchangeAlt,
+        permissions: ["CompanyCanTransfer"],
+        enabledTransactionCategories: ["Transfers"],
+      },
       // {
       //   id: 5,
       //   label: "transfer.group",

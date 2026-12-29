@@ -1666,6 +1666,7 @@
       "unknown": "غير معروف"
     },
     "actions": {
+      "downloadReceipt": "تحميل الإيصال",
       "view": "عرض",
       "approveAndExecute": "الموافقة والتنفيذ",
       "refreshStatus": "تحديث الحالة",
@@ -1741,6 +1742,8 @@
       "currentStatus": "أصبحت حالة التحويل الآن: {status}."
     },
     "errors": {
+      "receiptTitle": "تعذر تحميل الإيصال",
+      "receiptMessage": "اكتمل التحويل. اختر تحميل الإيصال لإعادة محاولة تنزيل ملف PDF.",
       "unknown": "حدث خطأ غير متوقع.",
       "loadOptionsTitle": "تعذر تحميل بيانات النموذج",
       "validationTitle": "فشل التحقق من LY Pay",

@@ -1,5 +1,6 @@
 "use client";
 
+import { transactionFetch } from "@/app/lib/transaction";
 import { appPath } from "@/app/utils/appPath";
 import { handleApiResponse } from "@/app/helpers/apiResponse";
 import type {
@@ -288,7 +289,7 @@ export async function createOnePayTransfer(
 export async function approveOnePayTransfer(
   id: number
 ): Promise<OnePayTransfer> {
-  const response = await fetch(
+  const response = await transactionFetch("onepay", id, {},
     buildUrl(`onepay/transfers/${id}/approve`),
     jsonRequest("POST")
   );
